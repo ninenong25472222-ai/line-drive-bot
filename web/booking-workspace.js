@@ -301,7 +301,14 @@
     var form = by('bookingForm'); form.reset(); by('bookingTaxCompanyRow').hidden = true; var now = localNow(), pickupDate = now.slice(0, 10), nextDay = new Date(pickupDate + 'T12:00:00+07:00'); nextDay.setDate(nextDay.getDate() + 1); form.elements.pickup_date.value = pickupDate; form.elements.pickup_time.value = now.slice(11, 16); form.elements.return_date.value = nextDay.toISOString().slice(0, 10); form.elements.return_time.value = now.slice(11, 16); form.elements.edit_token.value = token(); form.dataset.serviceTotal = '0'; by('bookingErr').textContent = ''; renderEnumOptions(); form.elements.booking_channel.value = enumValues('channels').includes('Direct / Dashboard') ? 'Direct / Dashboard' : form.elements.booking_channel.value; form.elements.pickup_location.value = enumValues('locations').includes('สนามบินสุราษฎร์ธานี') ? 'สนามบินสุราษฎร์ธานี' : form.elements.pickup_location.value; form.elements.return_location.value = form.elements.pickup_location.value; carOptions(); bookingTimes();
   }
   async function openBooking() {
-    try { await Promise.all([fetchCars(), fetchBookingOptions().catch(function () {}), fetchRentalSettings()]); resetBooking(); by('bookingModal').hidden = false; } catch (e) { alert('โหลดข้อมูลรถหรือเวลาผ่อนผันไม่สำเร็จ ลองรีเฟรชอีกครั้ง'); }
+    try {
+      await Promise.all([
+        fetchCars(),
+        fetchBookingOptions().catch(function () {}),
+        fetchRentalSettings().catch(function () { bookingSettings.late_free_minutes = 60; }),
+      ]);
+      resetBooking(); by('bookingModal').hidden = false;
+    } catch (e) { alert('โหลดข้อมูลรถไม่สำเร็จ ลองรีเฟรชอีกครั้ง'); }
   }
   async function openSettings() {
     try { await Promise.all([fetchBookingOptions(), fetchRentalSettings()]); by('settingsForm').reset(); by('settingsForm').elements.edit_token.value = token(); by('settingsLateFreeHours').value = (bookingSettings.late_free_minutes / 60).toString(); by('settingsErr').textContent = ''; by('settingsModal').hidden = false; } catch (e) { alert('โหลดรายการตั้งค่าไม่สำเร็จ ลองรีเฟรชอีกครั้ง'); }
