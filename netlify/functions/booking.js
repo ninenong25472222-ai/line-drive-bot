@@ -244,12 +244,32 @@ exports.handler = async function handler(event) {
 
   if (isFile) {
     try {
-      const serviceRoleKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "");
-      if (!serviceRoleKey) return json(503, { error: "Booking file access is not configured" });
       const download = String(event.queryStringParameters?.download || "") === "1" || /[?&]download=1(?:&|$)/.test(String(event.rawUrl || ""));
-      const result = await bookingFile({ supabaseUrl, serviceRoleKey, id, download });
-      if (result.error) return json(result.statusCode || 500, { error: result.error });
-      return { statusCode: 200, headers: result.headers, body: result.body, isBase64Encoded: true };
+      const edgeResponse = await fetch(`${supabaseUrl}/functions/v1/rental-admin/bookings/${encodeURIComponent(id)}/content${download ? "?download=1" : ""}`, {
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          "x-booking-edit-token": suppliedToken,
+        },
+      });
+      const body = Buffer.from(await edgeResponse.arrayBuffer());
+      const contentType = edgeResponse.headers.get("content-type") || "application/json; charset=utf-8";
+      if (!edgeResponse.ok) {
+        const textBody = body.toString("utf8");
+        try { return json(edgeResponse.status, JSON.parse(textBody)); } catch { return json(edgeResponse.status, { error: "Could not open booking file" }); }
+      }
+      return {
+        statusCode: 200,
+        headers: {
+          "content-type": contentType,
+          "content-disposition": edgeResponse.headers.get("content-disposition") || "inline",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "access-control-allow-origin": "*",
+        },
+        body: body.toString("base64"),
+        isBase64Encoded: true,
+      };
     } catch (error) {
       console.error("BOOKING_FILE_FAILED", error?.message || error);
       return json(500, { error: "Could not open booking file" });
