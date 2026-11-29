@@ -58,8 +58,16 @@ exports.handler = async function handler(event) {
 
   try {
     if (event.httpMethod === "GET") {
-      const cars = await supabase(url, anonKey, "rental_cars?select=id,car_ref,model,license_plate,color,model_year,default_daily_rate,default_security_deposit,status,image_url,note,active,updated_at&order=model.asc,car_ref.asc");
-      return reply(200, cars);
+      const response = await fetch(`${url}/functions/v1/rental-admin/cars`, {
+        method: "GET",
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          "x-booking-edit-token": text(event.headers?.["x-booking-edit-token"] || event.headers?.["X-Booking-Edit-Token"], 200),
+        },
+      });
+      const body = await response.text();
+      return { statusCode: response.status, headers: reply(200, {}).headers, body: body || "[]" };
     }
     if (!["POST", "PATCH"].includes(event.httpMethod)) return reply(405, { error: "Method not allowed" });
     const id = carIdFromPath(event.path || event.rawUrl || "");

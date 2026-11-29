@@ -223,7 +223,7 @@
     ].join(''));
   }
   async function fetchCars() {
-    var response = await fetch('/api/cars'); if (!response.ok) throw new Error('cars');
+    var response = await fetch('/api/cars', { headers: { 'X-Booking-Edit-Token': token() } }); if (!response.ok) throw new Error('cars');
     cars = await response.json(); return cars;
   }
   function carName(car) { return [car.model, car.car_ref, car.license_plate].filter(Boolean).join(' · '); }
