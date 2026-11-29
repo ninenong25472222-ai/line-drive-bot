@@ -1086,6 +1086,11 @@ async function submitRentalStatus(event) {
   } finally { button.disabled = false; }
 }
 async function openBookingFile(id, download) {
+  var row = rows.find(function (item) { return String(item.id) === String(id); });
+  if (!download && row && safeUrl(row.drive_url)) {
+    window.open(safeUrl(row.drive_url), '_blank', 'noopener,noreferrer');
+    return;
+  }
   var popup = download ? null : window.open('about:blank', '_blank');
   if (popup) popup.opener = null;
   try {
@@ -1096,7 +1101,6 @@ async function openBookingFile(id, download) {
     if (!blob.size || !/^application\/pdf/i.test(blob.type || response.headers.get('content-type') || '')) throw new Error('ไฟล์จาก Google Drive ไม่ใช่ PDF ที่เปิดได้');
     var objectUrl = URL.createObjectURL(blob);
     if (download) {
-      var row = rows.find(function (item) { return String(item.id) === String(id); });
       var anchor = document.createElement('a'); anchor.href = objectUrl; anchor.download = String(row && row.file_name || row && row.booking_no || 'booking').replace(/[\\/:*?"<>|]/g, '_').replace(/\.pdf$/i, '') + '.pdf';
       document.body.appendChild(anchor); anchor.click(); anchor.remove(); setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 60000);
     } else if (popup) { popup.location.replace(objectUrl); setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 60000); }
@@ -1764,7 +1768,7 @@ $('today').textContent = 'วันนี้ ' + thaiDate(todayISO());
 billRenderHistory();
 load();
 </script>
-<script src="/booking-workspace.js?v=20261129-route-fix-v1" defer></script>
+<script src="/booking-workspace.js?v=20261129-route-fix-v2" defer></script>
 <script src="/assets/bill-ocr.js?v=20261118-1" defer></script>
 </body>
 </html>
