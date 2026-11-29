@@ -84,7 +84,7 @@ function driveFileIdFromUrl(value = "") {
 }
 
 function isBookingFileRequest(pathname = "") {
-  return /\/(?:booking|bookings)\/[^/?]+\/file\/?(?:\?|$)/.test(String(pathname));
+  return /\/(?:booking|bookings)\/[^/?]+\/(?:file|content)\/?(?:\?|$)/.test(String(pathname));
 }
 
 function safeFileName(value = "") {

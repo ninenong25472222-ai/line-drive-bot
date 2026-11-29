@@ -26,3 +26,8 @@
   from = "/api/booking-options"
   to = "/.netlify/functions/booking-options"
   status = 200
+
+[[redirects]]
+  from = "/api/rental-settings"
+  to = "/.netlify/functions/rental-settings"
+  status = 200
