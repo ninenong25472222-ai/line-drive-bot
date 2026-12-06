@@ -6,6 +6,11 @@ const vm = require("node:vm");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "web", "index.html"), "utf8");
 
+test("Cloudflare build source matches the live dashboard entry", () => {
+  const buildSource = fs.readFileSync(path.join(__dirname, "..", "web", "dashboard.source.html"), "utf8");
+  assert.equal(buildSource, html);
+});
+
 test("dashboard starts without the large PDF export library and loads it on demand", () => {
   assert.doesNotMatch(html, /<script[^>]+src="\/assets\/rental-document-engine\.js"/);
   assert.match(html, /function loadHtml2Pdf\(\)[\s\S]*?document\.head\.appendChild\(script\)/);

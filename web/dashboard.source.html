@@ -7,6 +7,7 @@
 <link rel="icon" type="image/png" href="/assets/jiraporn-car-rent-logo.png">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+.driveStorage{margin:12px 0;padding:13px 16px;border:1px solid #cce1ef;border-radius:14px;background:#f5fbff;color:#17364a}.driveStorageLine{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.driveStorage progress{display:block;width:100%;height:14px;margin:10px 0 4px;accent-color:#237ac2}.driveStorage small{color:#587387}
 :root{--ink:#14293d;--mut:#66788b;--paper:#f4f8fb;--card:#fff;--line:#d9e6ef;--p:#1478b8;--r:#0f8a6a;--o:#7b61c9;--warn:#b45309;--warnbg:#fff3df;--err:#b42318}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 'IBM Plex Sans Thai',Tahoma,sans-serif}
@@ -319,6 +320,11 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
     <button class="btn iconBtn" id="rf" type="button" aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูล"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg></button>
   </div>
 </header>
+<section class="driveStorage" id="driveStorage" hidden aria-label="พื้นที่ Google Drive">
+  <div class="driveStorageLine"><b>☁ พื้นที่ Google Drive</b><span id="driveStorageText">กำลังตรวจสอบ…</span></div>
+  <progress id="driveStorageBar" max="100" value="0" aria-label="พื้นที่ที่ใช้แล้ว"></progress>
+  <small id="driveStorageDetail">บัญชีที่บอทใช้เก็บไฟล์</small>
+</section>
 
 <div class="modalBg" id="syncQueueModal" hidden>
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="syncQueueTitle"><div class="modalHead"><h2 id="syncQueueTitle">คิวงานซิงก์</h2><button class="btn" id="syncQueueClose" type="button">ปิด</button></div><p class="muted">ระบบจะลองซิงก์อัตโนมัติ งานที่ยังไม่สำเร็จสั่งลองซ้ำได้จากที่นี่</p><div id="syncQueueList" aria-live="polite"></div><div id="syncQueueStatus" class="muted" role="status"></div></section>
@@ -538,7 +544,6 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
   </section>
 </div>
 
-<script src="/assets/rental-document-engine.js"></script>
 <script src="/assets/booking-calculations.js?v=20261114-late-grace-v1"></script>
 <script src="/assets/monthly-summary.js?v=20261110-operation-status-v1"></script>
 <script>
@@ -560,7 +565,7 @@ var CONFIG = {
 
 var $ = function (id) { return document.getElementById(id); };
 var SB = !!CONFIG.SUPABASE_URL;
-var rows = [], loading = false, LIMIT = 150, lastLoad = 0, batchReparse = null, reparsePlan = [], calendarFleet = [], calendarFleetLoaded = false, calendarFleetLoading = false;
+var rows = [], loading = false, LIMIT = 40, lastLoad = 0, batchReparse = null, reparsePlan = [], calendarFleet = [], calendarFleetLoaded = false, calendarFleetLoading = false;
 var view = { day: '', cal: null, calMode: 'month', calCar: '', calSelectedId: '', editingId: '', editingOriginalCar: '', quickFilter: '', rentalStatusId: '', rentalStatusAction: '' };
 
 /* ====== ตัวช่วย ====== */
@@ -712,7 +717,7 @@ function card(e) {
     (hasActualFileName ? '<div class="wide"><label>ไฟล์</label><b>' + esc(r.file_name) + '</b></div>' : '') +
     '<div class="wide acts">' + (tel ? '<a href="tel:' + esc(tel) + '">โทร</a>' : '') +
     (map ? '<a href="' + esc(map) + '" target="_blank" rel="noopener noreferrer">แผนที่</a>' : '') +
-    (url && r.id ? '<button class="drive" type="button" data-booking-file="' + esc(r.id) + '" data-file-mode="view">ดูไฟล์จริง (Google Drive)</button><button class="drive" type="button" data-booking-file="' + esc(r.id) + '" data-file-mode="download">ดาวน์โหลดไฟล์จริง</button>' : '<button type="button" disabled>ยังไม่มีไฟล์จริงใน Google Drive</button>') +
+    (url && r.id ? '<a class="drive" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">ดูไฟล์จริง (Google Drive)</a><button class="drive" type="button" data-booking-file="' + esc(r.id) + '" data-file-mode="download">ดาวน์โหลดไฟล์จริง</button>' : '<button type="button" disabled>ยังไม่มีไฟล์จริงใน Google Drive</button>') +
     (r.id ? '<button class="edit" type="button" data-edit="' + esc(r.id) + '">แก้ไขข้อมูล</button>' + (!url ? '<button type="button" data-booking-pdf="' + esc(r.id) + '" data-booking-language="en">ดูร่างจากข้อมูลระบบ EN</button><button type="button" data-booking-pdf="' + esc(r.id) + '" data-booking-language="th">ดูร่างจากข้อมูลระบบ ไทย</button>' : '') + '<button type="button" data-bill="' + esc(r.id) + '">ออกบิล</button>' : '') + '</div>' + (r.id ? '<div class="wide dangerActions">' + trashAction + '</div>' : '') +
     '</div></article>';
 }
@@ -1086,6 +1091,11 @@ async function submitRentalStatus(event) {
   } finally { button.disabled = false; }
 }
 async function openBookingFile(id, download) {
+  var row = rows.find(function (item) { return String(item.id) === String(id); });
+  if (!download && row && safeUrl(row.drive_url)) {
+    window.open(safeUrl(row.drive_url), '_blank', 'noopener,noreferrer');
+    return;
+  }
   var popup = download ? null : window.open('about:blank', '_blank');
   if (popup) popup.opener = null;
   try {
@@ -1096,7 +1106,6 @@ async function openBookingFile(id, download) {
     if (!blob.size || !/^application\/pdf/i.test(blob.type || response.headers.get('content-type') || '')) throw new Error('ไฟล์จาก Google Drive ไม่ใช่ PDF ที่เปิดได้');
     var objectUrl = URL.createObjectURL(blob);
     if (download) {
-      var row = rows.find(function (item) { return String(item.id) === String(id); });
       var anchor = document.createElement('a'); anchor.href = objectUrl; anchor.download = String(row && row.file_name || row && row.booking_no || 'booking').replace(/[\\/:*?"<>|]/g, '_').replace(/\.pdf$/i, '') + '.pdf';
       document.body.appendChild(anchor); anchor.click(); anchor.remove(); setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 60000);
     } else if (popup) { popup.location.replace(objectUrl); setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 60000); }
@@ -1283,13 +1292,40 @@ function showDataUnlock(message) {
   if (message) $('dataUnlockError').textContent = message;
   setTimeout(function () { $('dataUnlockCode').focus(); }, 0);
 }
+async function loadDriveStorage() {
+  var card = $('driveStorage'), label = $('driveStorageText'), bar = $('driveStorageBar'), detail = $('driveStorageDetail');
+  if (!editToken()) { card.hidden = true; return; }
+  card.hidden = false; label.textContent = 'กำลังตรวจสอบ…'; detail.textContent = 'บัญชีที่บอทใช้เก็บไฟล์'; bar.value = 0;
+  try {
+    var response = await fetch('/api/drive-storage', { headers: { 'X-Booking-Edit-Token': editToken() }, cache: 'no-store' });
+    var data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'อ่านพื้นที่ไม่สำเร็จ');
+    var used = Number(data.usage), limit = Number(data.limit), driveUsed = Number(data.usageInDrive);
+    var size = function (bytes) { return (bytes / 1073741824).toLocaleString('th-TH', { maximumFractionDigits: 2 }) + ' GB'; };
+    if (limit > 0) {
+      var percent = Math.min(100, Math.max(0, used / limit * 100));
+      bar.value = percent; bar.hidden = false;
+      label.textContent = size(used) + ' / ' + size(limit) + ' (' + percent.toFixed(1) + '%)';
+      detail.textContent = 'เหลือ ' + size(Math.max(0, limit - used)) + ' · ไฟล์ใน Drive ' + size(driveUsed);
+    } else {
+      bar.hidden = true; label.textContent = 'ใช้ไป ' + size(used); detail.textContent = 'Google ไม่แจ้งขีดจำกัดของบัญชีนี้ · ไฟล์ใน Drive ' + size(driveUsed);
+    }
+  } catch (error) { bar.hidden = true; label.textContent = 'ดูพื้นที่ไม่สำเร็จ'; detail.textContent = error.message || 'ลองรีเฟรชอีกครั้ง'; }
+}
 async function unlockData(event) {
   event.preventDefault();
   var code = $('dataUnlockCode').value.trim();
   if (!code) { $('dataUnlockError').textContent = 'กรอกรหัสผู้ดูแลก่อน'; return; }
   try { sessionStorage.setItem('rd_edit_token', code); } catch (e) { $('dataUnlockError').textContent = 'เบราว์เซอร์นี้ไม่สามารถเก็บ session ได้'; return; }
   $('dataUnlockError').textContent = 'กำลังตรวจสอบรหัส…'; $('dataUnlockSubmit').disabled = true;
-  await load();
+  try {
+    var check = await fetch('/api/cars', { headers: { 'X-Booking-Edit-Token': code }, cache: 'no-store' });
+    if (!check.ok) throw Object.assign(new Error(check.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้อง' : 'ตรวจสอบสิทธิ์ไม่สำเร็จ (HTTP ' + check.status + ')'), { status: check.status });
+    await load();
+  } catch (error) {
+    try { sessionStorage.removeItem('rd_edit_token'); } catch (_) {}
+    $('dataUnlockError').textContent = error.message || 'ตรวจสอบรหัสไม่สำเร็จ';
+  }
   if (!$('dataUnlockModal').hidden && $('dataUnlockError').textContent === 'กำลังตรวจสอบรหัส…') $('dataUnlockError').textContent = $('errMsg').textContent || 'ตรวจสอบรหัสไม่สำเร็จ ลองใหม่อีกครั้ง';
   $('dataUnlockSubmit').disabled = false;
 }
@@ -1307,6 +1343,7 @@ async function load(silent) {
     $('dataUnlockModal').hidden = true; $('dataUnlockCode').value = ''; $('main').hidden = false; $('lockDataBtn').hidden = false; $('syncQueueBtn').hidden = false;
     $('err').hidden = true; showLogin(false); loadSyncJobs();
     $('upd').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+    loadDriveStorage();
     fillSources(); refreshAll(); updateReparseAction(); if (!$('monthlySummaryModal').hidden) renderMonthlySummary();
   } catch (e) {
     if (SB && CONFIG.REQUIRE_LOGIN && e.status === 401) { setAuth(null); showLogin(true); $('err').hidden = true; $('upd').textContent = 'กรุณาเข้าสู่ระบบ'; }
@@ -1323,6 +1360,7 @@ async function load(silent) {
 }
 
 function lockDataNow() {
+  $('driveStorage').hidden = true;
   try { sessionStorage.removeItem('rd_edit_token'); } catch (e) {}
   ['editModal', 'rentalStatusModal', 'lifecycleModal', 'bookingPdfModal', 'billingModal', 'monthlySummaryModal', 'syncQueueModal', 'settingsModal', 'carModal'].forEach(function (id) { if ($(id)) $(id).hidden = true; });
   ['editForm', 'rentalStatusForm', 'lifecycleConfirmForm', 'billForm', 'carForm'].forEach(function (id) { if ($(id) && typeof $(id).reset === 'function') $(id).reset(); });
@@ -1536,7 +1574,20 @@ function billPdfFactory() {
 function loadHtml2Pdf() {
   var factory = billPdfFactory();
   if (factory) return Promise.resolve(factory);
-  return Promise.reject(new Error('เครื่องมือสร้าง PDF โหลดไม่สำเร็จ กรุณารีเฟรชหน้าเว็บแล้วลองใหม่'));
+  if (html2pdfLoader) return html2pdfLoader;
+  html2pdfLoader = new Promise(function (resolve, reject) {
+    var script = document.createElement('script');
+    script.src = '/assets/rental-document-engine.js';
+    script.async = true;
+    script.onload = function () {
+      var loaded = billPdfFactory();
+      if (loaded) resolve(loaded);
+      else reject(new Error('เครื่องมือสร้าง PDF โหลดไม่สำเร็จ กรุณาลองอีกครั้ง'));
+    };
+    script.onerror = function () { reject(new Error('ดาวน์โหลดเครื่องมือสร้าง PDF ไม่สำเร็จ กรุณาลองอีกครั้ง')); };
+    document.head.appendChild(script);
+  }).catch(function (error) { html2pdfLoader = null; throw error; });
+  return html2pdfLoader;
 }
 function billFitPaperToA4(paper) {
   var content = paper.querySelector('.billPageContent');
@@ -1620,7 +1671,7 @@ $('list').addEventListener('click', function (e) {
     openBookingFile(file.dataset.bookingFile, file.dataset.fileMode === 'download');
     return;
   }
-  if (e.target.closest('[data-more]')) { LIMIT += 150; render(); }
+  if (e.target.closest('[data-more]')) { LIMIT += 40; render(); }
 });
 $('lockDataBtn').onclick = lockDataNow;
 $('syncQueueBtn').onclick = function () { $('syncQueueModal').hidden = false; loadSyncJobs(); };
@@ -1686,7 +1737,7 @@ function selectCalendarDate(event) {
     view.day = view.day === target.dataset.d ? '' : target.dataset.d;
     view.calSelectedId = '';
   }
-  LIMIT = 150; refreshAll();
+  LIMIT = 40; refreshAll();
   if (target.dataset.rid) setTimeout(function () {
     var card = document.querySelector('[data-booking-id="' + CSS.escape(target.dataset.rid) + '"]');
     if (!card) return;
@@ -1696,15 +1747,15 @@ function selectCalendarDate(event) {
   }, 0);
 }
 $('dayChip').onclick = function () { view.day = ''; refreshAll(); };
-$('onlyDup').onchange = function () { LIMIT = 150; refreshAll(); };
-$('hideDup').onchange = function () { LIMIT = 150; refreshAll(); };
+$('onlyDup').onchange = function () { LIMIT = 40; refreshAll(); };
+$('hideDup').onchange = function () { LIMIT = 40; refreshAll(); };
 document.querySelectorAll('[data-quick-filter]').forEach(function (button) {
   button.addEventListener('click', function () {
     view.quickFilter = view.quickFilter === button.dataset.quickFilter ? '' : button.dataset.quickFilter;
     view.day = ''; $('onlyDup').checked = false;
     if (view.quickFilter === 'duplicates') $('lifecycle').value = 'review';
     else if (view.quickFilter === 'incomplete') $('lifecycle').value = 'active';
-    LIMIT = 150; refreshAll();
+    LIMIT = 40; refreshAll();
   });
 });
 $('calbtn').onclick = function () {
@@ -1721,8 +1772,8 @@ $('cPrev').onclick = function () { moveCal(-1); };
 $('cNext').onclick = function () { moveCal(1); };
 $('cToday').onclick = function () { view.cal = null; renderCal(); };
 var timer;
-$('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { LIMIT = 150; refreshAll(); }, 150); });
-['period', 'mode', 'source', 'kind', 'lifecycle', 'rentalStatus'].forEach(function (id) { $(id).addEventListener('change', function () { view.quickFilter = ''; if (id === 'period') view.day = ''; LIMIT = 150; refreshAll(); }); });
+$('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { LIMIT = 40; refreshAll(); }, 150); });
+['period', 'mode', 'source', 'kind', 'lifecycle', 'rentalStatus'].forEach(function (id) { $(id).addEventListener('change', function () { view.quickFilter = ''; if (id === 'period') view.day = ''; LIMIT = 40; refreshAll(); }); });
 $('rentalStatusClose').onclick = closeRentalStatus;
 $('rentalStatusCancel').onclick = closeRentalStatus;
 $('rentalStatusModal').addEventListener('click', function (e) { if (e.target === $('rentalStatusModal')) closeRentalStatus(); });
@@ -1764,7 +1815,7 @@ $('today').textContent = 'วันนี้ ' + thaiDate(todayISO());
 billRenderHistory();
 load();
 </script>
-<script src="/booking-workspace.js?v=20261114-booking-overlap-grace-v3" defer></script>
+<script src="/booking-workspace.js?v=20261129-route-fix-v2" defer></script>
 <script src="/assets/bill-ocr.js?v=20261118-1" defer></script>
 </body>
 </html>
