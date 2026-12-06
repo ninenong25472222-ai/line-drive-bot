@@ -1,4 +1,4 @@
-import { adminToken, forward, headers, json, options, settings } from "../../_shared.js";
+import { adminToken, forward, headers, json, options, settings } from "../../../_shared.js";
 
 export async function onRequest(context) {
   const { request, params } = context;
