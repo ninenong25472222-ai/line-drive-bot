@@ -544,7 +544,6 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
   </section>
 </div>
 
-<script src="/assets/rental-document-engine.js"></script>
 <script src="/assets/booking-calculations.js?v=20261114-late-grace-v1"></script>
 <script src="/assets/monthly-summary.js?v=20261110-operation-status-v1"></script>
 <script>
@@ -566,7 +565,7 @@ var CONFIG = {
 
 var $ = function (id) { return document.getElementById(id); };
 var SB = !!CONFIG.SUPABASE_URL;
-var rows = [], loading = false, LIMIT = 150, lastLoad = 0, batchReparse = null, reparsePlan = [], calendarFleet = [], calendarFleetLoaded = false, calendarFleetLoading = false;
+var rows = [], loading = false, LIMIT = 40, lastLoad = 0, batchReparse = null, reparsePlan = [], calendarFleet = [], calendarFleetLoaded = false, calendarFleetLoading = false;
 var view = { day: '', cal: null, calMode: 'month', calCar: '', calSelectedId: '', editingId: '', editingOriginalCar: '', quickFilter: '', rentalStatusId: '', rentalStatusAction: '' };
 
 /* ====== ตัวช่วย ====== */
@@ -1339,8 +1338,6 @@ async function load(silent) {
   $('rf').disabled = true;
   if (!silent && !rows.length) $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
   try {
-    var access = await fetch('/api/cars', { signal: ctrl.signal, headers: { 'X-Booking-Edit-Token': editToken() }, cache: 'no-store' });
-    if (!access.ok) throw httpErr(access.status);
     rows = (await fetchRows(ctrl.signal)).map(prep);
     lastLoad = Date.now();
     $('dataUnlockModal').hidden = true; $('dataUnlockCode').value = ''; $('main').hidden = false; $('lockDataBtn').hidden = false; $('syncQueueBtn').hidden = false;
@@ -1577,7 +1574,20 @@ function billPdfFactory() {
 function loadHtml2Pdf() {
   var factory = billPdfFactory();
   if (factory) return Promise.resolve(factory);
-  return Promise.reject(new Error('เครื่องมือสร้าง PDF โหลดไม่สำเร็จ กรุณารีเฟรชหน้าเว็บแล้วลองใหม่'));
+  if (html2pdfLoader) return html2pdfLoader;
+  html2pdfLoader = new Promise(function (resolve, reject) {
+    var script = document.createElement('script');
+    script.src = '/assets/rental-document-engine.js';
+    script.async = true;
+    script.onload = function () {
+      var loaded = billPdfFactory();
+      if (loaded) resolve(loaded);
+      else reject(new Error('เครื่องมือสร้าง PDF โหลดไม่สำเร็จ กรุณาลองอีกครั้ง'));
+    };
+    script.onerror = function () { reject(new Error('ดาวน์โหลดเครื่องมือสร้าง PDF ไม่สำเร็จ กรุณาลองอีกครั้ง')); };
+    document.head.appendChild(script);
+  }).catch(function (error) { html2pdfLoader = null; throw error; });
+  return html2pdfLoader;
 }
 function billFitPaperToA4(paper) {
   var content = paper.querySelector('.billPageContent');
@@ -1661,7 +1671,7 @@ $('list').addEventListener('click', function (e) {
     openBookingFile(file.dataset.bookingFile, file.dataset.fileMode === 'download');
     return;
   }
-  if (e.target.closest('[data-more]')) { LIMIT += 150; render(); }
+  if (e.target.closest('[data-more]')) { LIMIT += 40; render(); }
 });
 $('lockDataBtn').onclick = lockDataNow;
 $('syncQueueBtn').onclick = function () { $('syncQueueModal').hidden = false; loadSyncJobs(); };
@@ -1727,7 +1737,7 @@ function selectCalendarDate(event) {
     view.day = view.day === target.dataset.d ? '' : target.dataset.d;
     view.calSelectedId = '';
   }
-  LIMIT = 150; refreshAll();
+  LIMIT = 40; refreshAll();
   if (target.dataset.rid) setTimeout(function () {
     var card = document.querySelector('[data-booking-id="' + CSS.escape(target.dataset.rid) + '"]');
     if (!card) return;
@@ -1737,15 +1747,15 @@ function selectCalendarDate(event) {
   }, 0);
 }
 $('dayChip').onclick = function () { view.day = ''; refreshAll(); };
-$('onlyDup').onchange = function () { LIMIT = 150; refreshAll(); };
-$('hideDup').onchange = function () { LIMIT = 150; refreshAll(); };
+$('onlyDup').onchange = function () { LIMIT = 40; refreshAll(); };
+$('hideDup').onchange = function () { LIMIT = 40; refreshAll(); };
 document.querySelectorAll('[data-quick-filter]').forEach(function (button) {
   button.addEventListener('click', function () {
     view.quickFilter = view.quickFilter === button.dataset.quickFilter ? '' : button.dataset.quickFilter;
     view.day = ''; $('onlyDup').checked = false;
     if (view.quickFilter === 'duplicates') $('lifecycle').value = 'review';
     else if (view.quickFilter === 'incomplete') $('lifecycle').value = 'active';
-    LIMIT = 150; refreshAll();
+    LIMIT = 40; refreshAll();
   });
 });
 $('calbtn').onclick = function () {
@@ -1762,8 +1772,8 @@ $('cPrev').onclick = function () { moveCal(-1); };
 $('cNext').onclick = function () { moveCal(1); };
 $('cToday').onclick = function () { view.cal = null; renderCal(); };
 var timer;
-$('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { LIMIT = 150; refreshAll(); }, 150); });
-['period', 'mode', 'source', 'kind', 'lifecycle', 'rentalStatus'].forEach(function (id) { $(id).addEventListener('change', function () { view.quickFilter = ''; if (id === 'period') view.day = ''; LIMIT = 150; refreshAll(); }); });
+$('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { LIMIT = 40; refreshAll(); }, 150); });
+['period', 'mode', 'source', 'kind', 'lifecycle', 'rentalStatus'].forEach(function (id) { $(id).addEventListener('change', function () { view.quickFilter = ''; if (id === 'period') view.day = ''; LIMIT = 40; refreshAll(); }); });
 $('rentalStatusClose').onclick = closeRentalStatus;
 $('rentalStatusCancel').onclick = closeRentalStatus;
 $('rentalStatusModal').addEventListener('click', function (e) { if (e.target === $('rentalStatusModal')) closeRentalStatus(); });

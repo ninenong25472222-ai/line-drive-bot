@@ -90,20 +90,26 @@ exports.handler = async function handler(event) {
 
   if (event.httpMethod === "POST") return createBooking(event, url, key);
   if (event.httpMethod !== "GET") return json(405, { error: "Method not allowed" });
-
-  const params = new URLSearchParams({
-    select: "id,source,source_label,status,deletion_status,pending_deletion_at,company,booking_no,customer_name,customer_phone,customer_email,booking_channel,car_id,pickup_date,pickup_time,pickup_location,return_date,return_time,return_location,car,daily_rate,booking_deposit,security_deposit,delivery_fee,service_total,booking_note,wants_tax_invoice,tax_company_name,withhold_tax_5,file_name,drive_url,created_at",
-    order: "pickup_date.asc.nullslast,pickup_time.asc.nullslast,created_at.desc",
-    limit: "500",
-  });
-  const response = await fetch(`${url.replace(/\/$/, "")}/rest/v1/rental_bookings?${params}`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-  });
-  const text = await response.text();
-  if (!response.ok) {
-    return json(502, { error: "Supabase query failed", detail: text.slice(0, 500) });
+  const token = clean(event.headers?.["x-booking-edit-token"] || event.headers?.["X-Booking-Edit-Token"], 200);
+  if (!token) return json(403, { error: "กรอกรหัสผู้ดูแลเพื่อดูข้อมูล" });
+  try {
+    const response = await fetch(`${url}/functions/v1/rental-admin/bookings`, {
+      headers: {
+        apikey: key,
+        ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}),
+        "x-booking-edit-token": token,
+      },
+    });
+    const body = await response.text();
+    return {
+      statusCode: response.status,
+      headers: json(200, {}).headers,
+      body: body || "[]",
+    };
+  } catch (error) {
+    console.error("LIST_BOOKINGS_FAILED", error?.message || error);
+    return json(502, { error: "โหลดรายการจองไม่สำเร็จ" });
   }
-  return { statusCode: 200, headers: json(200, {}).headers, body: text };
 };
 
 module.exports.bookingInput = bookingInput;

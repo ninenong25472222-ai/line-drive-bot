@@ -7,7 +7,7 @@ const { createCanvas } = require("@napi-rs/canvas");
 const bookingMath = require("../web/assets/booking-calculations.js");
 
 function loadRenderer() {
-  let source = fs.readFileSync(path.join(__dirname, "..", "web", "booking-workspace.js"), "utf8");
+  let source = fs.readFileSync(path.join(__dirname, "..", "web", "booking-workspace.js"), "utf8").replace(/\r\n/g, "\n");
   const drawnText = [];
   const initCall = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();\n}());";
   assert.ok(source.includes(initCall), "test hook must be inserted before app startup");
