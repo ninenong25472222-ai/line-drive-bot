@@ -1395,6 +1395,27 @@ app.get("/health", (req, res) => {
     });
 });
 
+// Return only aggregate Drive storage figures for the authenticated dashboard.
+app.get("/admin/drive-storage", async (req, res) => {
+    const token = cleanText(req.get("x-booking-edit-token") || "");
+    const supabaseUrl = String(process.env.RENTALPRO_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\/$/, "");
+    const anonKey = process.env.SUPABASE_ANON_KEY || "";
+    if (!supabaseUrl || !anonKey) return res.status(503).json({ error: "ระบบตรวจสิทธิ์ยังตั้งค่าไม่ครบ" });
+    try {
+        const check = await fetch(`${supabaseUrl}/functions/v1/rental-admin/settings`, {
+            headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, "x-booking-edit-token": token },
+            signal: AbortSignal.timeout(15000)
+        });
+        if (!check.ok) return res.status(check.status === 403 ? 403 : 502).json({ error: "ตรวจสอบสิทธิ์ไม่สำเร็จ" });
+        const result = await google.drive({ version: "v3", auth }).about.get({ fields: "storageQuota(limit,usage,usageInDrive)" });
+        const quota = result.data.storageQuota || {};
+        return res.json({ limit: quota.limit || null, usage: quota.usage || "0", usageInDrive: quota.usageInDrive || "0" });
+    } catch (error) {
+        console.warn("DRIVE_STORAGE_FAILED", cleanText(error.message || "error").slice(0, 120));
+        return res.status(502).json({ error: "อ่านพื้นที่ Google Drive ไม่สำเร็จ" });
+    }
+});
+
 // The dashboard uses this server-side path for re-reading incomplete bookings.
 // The admin PIN is verified by rental-admin before this service downloads the
 // Drive file through the account's existing Google OAuth connection.

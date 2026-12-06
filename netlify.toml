@@ -31,3 +31,8 @@
   from = "/api/rental-settings"
   to = "/.netlify/functions/rental-settings"
   status = 200
+
+[[redirects]]
+  from = "/api/drive-storage"
+  to = "/.netlify/functions/drive-storage"
+  status = 200

@@ -7,6 +7,7 @@
 <link rel="icon" type="image/png" href="/assets/jiraporn-car-rent-logo.png">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+.driveStorage{margin:12px 0;padding:13px 16px;border:1px solid #cce1ef;border-radius:14px;background:#f5fbff;color:#17364a}.driveStorageLine{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.driveStorage progress{display:block;width:100%;height:14px;margin:10px 0 4px;accent-color:#237ac2}.driveStorage small{color:#587387}
 :root{--ink:#14293d;--mut:#66788b;--paper:#f4f8fb;--card:#fff;--line:#d9e6ef;--p:#1478b8;--r:#0f8a6a;--o:#7b61c9;--warn:#b45309;--warnbg:#fff3df;--err:#b42318}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 'IBM Plex Sans Thai',Tahoma,sans-serif}
@@ -319,6 +320,11 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
     <button class="btn iconBtn" id="rf" type="button" aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูล"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg></button>
   </div>
 </header>
+<section class="driveStorage" id="driveStorage" hidden aria-label="พื้นที่ Google Drive">
+  <div class="driveStorageLine"><b>☁ พื้นที่ Google Drive</b><span id="driveStorageText">กำลังตรวจสอบ…</span></div>
+  <progress id="driveStorageBar" max="100" value="0" aria-label="พื้นที่ที่ใช้แล้ว"></progress>
+  <small id="driveStorageDetail">บัญชีที่บอทใช้เก็บไฟล์</small>
+</section>
 
 <div class="modalBg" id="syncQueueModal" hidden>
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="syncQueueTitle"><div class="modalHead"><h2 id="syncQueueTitle">คิวงานซิงก์</h2><button class="btn" id="syncQueueClose" type="button">ปิด</button></div><p class="muted">ระบบจะลองซิงก์อัตโนมัติ งานที่ยังไม่สำเร็จสั่งลองซ้ำได้จากที่นี่</p><div id="syncQueueList" aria-live="polite"></div><div id="syncQueueStatus" class="muted" role="status"></div></section>
@@ -1287,6 +1293,26 @@ function showDataUnlock(message) {
   if (message) $('dataUnlockError').textContent = message;
   setTimeout(function () { $('dataUnlockCode').focus(); }, 0);
 }
+async function loadDriveStorage() {
+  var card = $('driveStorage'), label = $('driveStorageText'), bar = $('driveStorageBar'), detail = $('driveStorageDetail');
+  if (!editToken()) { card.hidden = true; return; }
+  card.hidden = false; label.textContent = 'กำลังตรวจสอบ…'; detail.textContent = 'บัญชีที่บอทใช้เก็บไฟล์'; bar.value = 0;
+  try {
+    var response = await fetch('/api/drive-storage', { headers: { 'X-Booking-Edit-Token': editToken() }, cache: 'no-store' });
+    var data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'อ่านพื้นที่ไม่สำเร็จ');
+    var used = Number(data.usage), limit = Number(data.limit), driveUsed = Number(data.usageInDrive);
+    var size = function (bytes) { return (bytes / 1073741824).toLocaleString('th-TH', { maximumFractionDigits: 2 }) + ' GB'; };
+    if (limit > 0) {
+      var percent = Math.min(100, Math.max(0, used / limit * 100));
+      bar.value = percent; bar.hidden = false;
+      label.textContent = size(used) + ' / ' + size(limit) + ' (' + percent.toFixed(1) + '%)';
+      detail.textContent = 'เหลือ ' + size(Math.max(0, limit - used)) + ' · ไฟล์ใน Drive ' + size(driveUsed);
+    } else {
+      bar.hidden = true; label.textContent = 'ใช้ไป ' + size(used); detail.textContent = 'Google ไม่แจ้งขีดจำกัดของบัญชีนี้ · ไฟล์ใน Drive ' + size(driveUsed);
+    }
+  } catch (error) { bar.hidden = true; label.textContent = 'ดูพื้นที่ไม่สำเร็จ'; detail.textContent = error.message || 'ลองรีเฟรชอีกครั้ง'; }
+}
 async function unlockData(event) {
   event.preventDefault();
   var code = $('dataUnlockCode').value.trim();
@@ -1320,6 +1346,7 @@ async function load(silent) {
     $('dataUnlockModal').hidden = true; $('dataUnlockCode').value = ''; $('main').hidden = false; $('lockDataBtn').hidden = false; $('syncQueueBtn').hidden = false;
     $('err').hidden = true; showLogin(false); loadSyncJobs();
     $('upd').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+    loadDriveStorage();
     fillSources(); refreshAll(); updateReparseAction(); if (!$('monthlySummaryModal').hidden) renderMonthlySummary();
   } catch (e) {
     if (SB && CONFIG.REQUIRE_LOGIN && e.status === 401) { setAuth(null); showLogin(true); $('err').hidden = true; $('upd').textContent = 'กรุณาเข้าสู่ระบบ'; }
@@ -1336,6 +1363,7 @@ async function load(silent) {
 }
 
 function lockDataNow() {
+  $('driveStorage').hidden = true;
   try { sessionStorage.removeItem('rd_edit_token'); } catch (e) {}
   ['editModal', 'rentalStatusModal', 'lifecycleModal', 'bookingPdfModal', 'billingModal', 'monthlySummaryModal', 'syncQueueModal', 'settingsModal', 'carModal'].forEach(function (id) { if ($(id)) $(id).hidden = true; });
   ['editForm', 'rentalStatusForm', 'lifecycleConfirmForm', 'billForm', 'carForm'].forEach(function (id) { if ($(id) && typeof $(id).reset === 'function') $(id).reset(); });
