@@ -223,7 +223,7 @@
     ].join(''));
   }
   async function fetchCars() {
-    var response = await fetch('/api/cars', { headers: { 'X-Booking-Edit-Token': token() } }); if (!response.ok) throw new Error('cars');
+    var response = await fetch('/api/cars', { headers: { 'X-Booking-Edit-Token': token() } }); if (!response.ok) throw Object.assign(new Error('โหลดข้อมูลรถไม่สำเร็จ'), { status: response.status });
     cars = await response.json(); return cars;
   }
   function carName(car) { return [car.model, car.car_ref, car.license_plate].filter(Boolean).join(' · '); }
@@ -305,10 +305,10 @@
       await Promise.all([
         fetchCars(),
         fetchBookingOptions().catch(function () {}),
-        fetchRentalSettings().catch(function () { bookingSettings.late_free_minutes = 60; }),
+        fetchRentalSettings(),
       ]);
       resetBooking(); by('bookingModal').hidden = false;
-    } catch (e) { alert('โหลดข้อมูลรถไม่สำเร็จ ลองรีเฟรชอีกครั้ง'); }
+    } catch (e) { alert(e.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้องหรือหมดสิทธิ์ กรุณาล็อกข้อมูลแล้วกรอกรหัสใหม่' : 'โหลดข้อมูลรถหรือเวลาผ่อนผันไม่สำเร็จ (HTTP ' + (e.status || 'เครือข่าย') + ') กรุณาลองใหม่'); }
   }
   async function openSettings() {
     try { await Promise.all([fetchBookingOptions(), fetchRentalSettings()]); by('settingsForm').reset(); by('settingsForm').elements.edit_token.value = token(); by('settingsLateFreeHours').value = (bookingSettings.late_free_minutes / 60).toString(); by('settingsErr').textContent = ''; by('settingsModal').hidden = false; } catch (e) { alert('โหลดรายการตั้งค่าไม่สำเร็จ ลองรีเฟรชอีกครั้ง'); }

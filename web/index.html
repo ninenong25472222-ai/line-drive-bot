@@ -712,7 +712,7 @@ function card(e) {
     (hasActualFileName ? '<div class="wide"><label>ไฟล์</label><b>' + esc(r.file_name) + '</b></div>' : '') +
     '<div class="wide acts">' + (tel ? '<a href="tel:' + esc(tel) + '">โทร</a>' : '') +
     (map ? '<a href="' + esc(map) + '" target="_blank" rel="noopener noreferrer">แผนที่</a>' : '') +
-    (url && r.id ? '<button class="drive" type="button" data-booking-file="' + esc(r.id) + '" data-file-mode="view">ดูไฟล์จริง (Google Drive)</button><button class="drive" type="button" data-booking-file="' + esc(r.id) + '" data-file-mode="download">ดาวน์โหลดไฟล์จริง</button>' : '<button type="button" disabled>ยังไม่มีไฟล์จริงใน Google Drive</button>') +
+    (url && r.id ? '<a class="drive" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">ดูไฟล์จริง (Google Drive)</a><button class="drive" type="button" data-booking-file="' + esc(r.id) + '" data-file-mode="download">ดาวน์โหลดไฟล์จริง</button>' : '<button type="button" disabled>ยังไม่มีไฟล์จริงใน Google Drive</button>') +
     (r.id ? '<button class="edit" type="button" data-edit="' + esc(r.id) + '">แก้ไขข้อมูล</button>' + (!url ? '<button type="button" data-booking-pdf="' + esc(r.id) + '" data-booking-language="en">ดูร่างจากข้อมูลระบบ EN</button><button type="button" data-booking-pdf="' + esc(r.id) + '" data-booking-language="th">ดูร่างจากข้อมูลระบบ ไทย</button>' : '') + '<button type="button" data-bill="' + esc(r.id) + '">ออกบิล</button>' : '') + '</div>' + (r.id ? '<div class="wide dangerActions">' + trashAction + '</div>' : '') +
     '</div></article>';
 }
@@ -1293,7 +1293,14 @@ async function unlockData(event) {
   if (!code) { $('dataUnlockError').textContent = 'กรอกรหัสผู้ดูแลก่อน'; return; }
   try { sessionStorage.setItem('rd_edit_token', code); } catch (e) { $('dataUnlockError').textContent = 'เบราว์เซอร์นี้ไม่สามารถเก็บ session ได้'; return; }
   $('dataUnlockError').textContent = 'กำลังตรวจสอบรหัส…'; $('dataUnlockSubmit').disabled = true;
-  await load();
+  try {
+    var check = await fetch('/api/cars', { headers: { 'X-Booking-Edit-Token': code }, cache: 'no-store' });
+    if (!check.ok) throw Object.assign(new Error(check.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้อง' : 'ตรวจสอบสิทธิ์ไม่สำเร็จ (HTTP ' + check.status + ')'), { status: check.status });
+    await load();
+  } catch (error) {
+    try { sessionStorage.removeItem('rd_edit_token'); } catch (_) {}
+    $('dataUnlockError').textContent = error.message || 'ตรวจสอบรหัสไม่สำเร็จ';
+  }
   if (!$('dataUnlockModal').hidden && $('dataUnlockError').textContent === 'กำลังตรวจสอบรหัส…') $('dataUnlockError').textContent = $('errMsg').textContent || 'ตรวจสอบรหัสไม่สำเร็จ ลองใหม่อีกครั้ง';
   $('dataUnlockSubmit').disabled = false;
 }
@@ -1306,6 +1313,8 @@ async function load(silent) {
   $('rf').disabled = true;
   if (!silent && !rows.length) $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
   try {
+    var access = await fetch('/api/cars', { signal: ctrl.signal, headers: { 'X-Booking-Edit-Token': editToken() }, cache: 'no-store' });
+    if (!access.ok) throw httpErr(access.status);
     rows = (await fetchRows(ctrl.signal)).map(prep);
     lastLoad = Date.now();
     $('dataUnlockModal').hidden = true; $('dataUnlockCode').value = ''; $('main').hidden = false; $('lockDataBtn').hidden = false; $('syncQueueBtn').hidden = false;
