@@ -11,7 +11,7 @@ test('bill history has search, type, month and clear filters', () => {
     assert.match(html, new RegExp(`id="${id}"`));
   }
   assert.match(html, /ยังไม่ใช่ทะเบียนบิลกลางหรือไฟล์ใน Drive/);
-  assert.match(html, /ยังไม่ใช่รายงานภาษี/);
+  assert.match(html, /ไม่ใช่รายงานภาษี/);
 });
 
 test('dashboard inline JavaScript remains parseable', () => {

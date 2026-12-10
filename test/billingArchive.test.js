@@ -1,0 +1,20 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { archivePath, ensureArchiveFolder } = require('../services/billingArchive');
+
+test('archive uses issue date, not rental dates', () => {
+  assert.deepEqual(archivePath('TAX-2026-0001', '2026-12-10'), ['บิลภาษี', '2026', '12', 'TAX-2026-0001']);
+  assert.throws(() => archivePath('../bad', '2026-12-10'));
+  assert.throws(() => archivePath('TAX-1', '2026-02-30'));
+});
+
+test('archive folder creation reuses existing segments', async () => {
+  const created = [];
+  const drive = { files: {
+    list: async ({ q }) => ({ data: { files: q.includes("name = 'บิลภาษี'") ? [{ id: 'tax-root', name: 'บิลภาษี' }] : [] } }),
+    create: async ({ requestBody }) => { created.push(requestBody); return { data: { id: `id-${created.length}` } }; },
+  } };
+  const id = await ensureArchiveFolder(drive, 'root', 'TAX-2026-0001', '2026-12-10');
+  assert.equal(id, 'id-3');
+  assert.deepEqual(created.map(x => x.name), ['2026', '12', 'TAX-2026-0001']);
+});

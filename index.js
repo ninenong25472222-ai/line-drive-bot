@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const { readBookingDocument } = require("./services/bookingDocumentService");
 const { readBookingPdfFromDrive } = require("./services/driveBookingReader");
+const { listBillingDocuments, issueBillingDocument } = require("./services/billingLedger");
 const { savePartnerUpload } = require("./services/rentalProService");
 const { syncAppSheetBookings } = require("./services/appSheetSyncService");
 const { repairAppSheetPdfLinks } = require("./services/appSheetPdfLinkService");
@@ -1413,6 +1414,25 @@ app.get("/admin/drive-storage", async (req, res) => {
     } catch (error) {
         console.warn("DRIVE_STORAGE_FAILED", cleanText(error.message || "error").slice(0, 120));
         return res.status(502).json({ error: "อ่านพื้นที่ Google Drive ไม่สำเร็จ" });
+    }
+});
+
+app.get("/admin/billing", async (req, res) => {
+    try {
+        return res.json({ documents: await listBillingDocuments(cleanText(req.get("x-booking-edit-token") || "")) });
+    } catch (error) {
+        console.warn("BILLING_LIST_FAILED", error.status || 500);
+        return res.status(error.status || 500).json({ error: error.message || "อ่านทะเบียนบิลไม่สำเร็จ" });
+    }
+});
+
+app.post("/admin/billing", express.json({ limit: "18mb" }), async (req, res) => {
+    try {
+        const issued = await issueBillingDocument(cleanText(req.get("x-booking-edit-token") || ""), req.body || {}, auth);
+        return res.status(201).json({ document: issued });
+    } catch (error) {
+        console.warn("BILLING_ISSUE_FAILED", error.status || 500);
+        return res.status(error.status || 500).json({ error: error.message || "ออกบิลไม่สำเร็จ" });
     }
 });
 

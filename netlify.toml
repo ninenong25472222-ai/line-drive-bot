@@ -36,3 +36,8 @@
   from = "/api/drive-storage"
   to = "/.netlify/functions/drive-storage"
   status = 200
+
+[[redirects]]
+  from = "/api/billing"
+  to = "/.netlify/functions/billing"
+  status = 200

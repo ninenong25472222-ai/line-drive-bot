@@ -1,0 +1,123 @@
+"use strict";
+
+const { google } = require("googleapis");
+const { Readable } = require("node:stream");
+const { archivePath, ensureArchiveFolder } = require("./billingArchive");
+
+function billingConfig() {
+  const url = String(process.env.RENTALPRO_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\/$/, "");
+  const key = String(process.env.RENTALPRO_SUPABASE_SERVICE_ROLE_KEY || "");
+  const anonKey = String(process.env.SUPABASE_ANON_KEY || "");
+  return { url, key, anonKey };
+}
+
+async function verifyAdmin(token, config = billingConfig()) {
+  if (!token || !config.url || !config.anonKey) return false;
+  const response = await fetch(`${config.url}/functions/v1/rental-admin/settings`, {
+    headers: { apikey: config.anonKey, Authorization: `Bearer ${config.anonKey}`, "x-booking-edit-token": token },
+    signal: AbortSignal.timeout(15000),
+  });
+  return response.ok;
+}
+
+async function tableRequest(config, path, method = "GET", body) {
+  if (!config.url || !config.key) throw Object.assign(new Error("Billing database is not configured"), { status: 503 });
+  const response = await fetch(`${config.url}/rest/v1/billing_documents${path}`, {
+    method,
+    headers: { apikey: config.key, Authorization: `Bearer ${config.key}`, "content-type": "application/json", Prefer: "return=representation" },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) {
+    const error = await response.text();
+    if (response.status === 409 || error.includes("billing_documents_document_number_key"))
+      throw Object.assign(new Error("เลขเอกสารนี้มีอยู่แล้วในทะเบียนกลาง"), { status: 409 });
+    throw Object.assign(new Error(`Billing database request failed (${response.status})`), { status: 502 });
+  }
+  return response.json();
+}
+
+function decodePdf(value) {
+  if (typeof value !== "string" || value.length > 3_000_000) throw Object.assign(new Error("ไฟล์ PDF ใหญ่เกินกำหนด"), { status: 400 });
+  const buffer = Buffer.from(value, "base64");
+  if (buffer.length < 100 || buffer.length > 2_000_000 || buffer.subarray(0, 5).toString("ascii") !== "%PDF-")
+    throw Object.assign(new Error("ไฟล์ PDF ไม่ถูกต้อง"), { status: 400 });
+  return buffer;
+}
+
+function validateDocument(input) {
+  const number = String(input.number || "").trim();
+  const issueDate = String(input.date || "").trim();
+  try { archivePath(number, issueDate); }
+  catch { throw Object.assign(new Error("เลขที่หรือวันที่เอกสารไม่ถูกต้อง"), { status: 400 }); }
+  const type = { "ใบแจ้งหนี้": "invoice", "ใบเสนอราคา": "quote", "ใบเสร็จรับเงิน / ใบกำกับภาษี": "tax_invoice" }[input.type];
+  if (!type) throw Object.assign(new Error("ประเภทเอกสารไม่ถูกต้อง"), { status: 400 });
+  if (type === "tax_invoice" && (!input.vatRegisteredConfirmed || !/^\d{13}$/.test(String(input.snapshot?.profile?.tax || "").replace(/\D/g, ""))))
+    throw Object.assign(new Error("ต้องยืนยันสถานะ VAT และเลขผู้เสียภาษีก่อนออกใบกำกับภาษี"), { status: 400 });
+  if (type === "tax_invoice" && (!input.snapshot?.vat || !String(input.snapshot?.profile?.address || "").trim() ||
+      !String(input.snapshot?.clientAddress || "").trim() || !/^\d{13}$/.test(String(input.snapshot?.clientTax || "").replace(/\D/g, ""))))
+    throw Object.assign(new Error("ใบกำกับภาษีต้องมี VAT ที่อยู่ผู้ขาย ที่อยู่และเลขผู้เสียภาษีของลูกค้า"), { status: 400 });
+  const customerName = String(input.snapshot?.clientName || "").trim();
+  if (!customerName || customerName.length > 500) throw Object.assign(new Error("กรุณากรอกชื่อลูกค้า"), { status: 400 });
+  const subtotal = Number(input.subtotal), vat = Number(input.vatAmount), total = Number(input.total);
+  if (![subtotal, vat, total].every(n => Number.isFinite(n) && n >= 0 && n <= 100_000_000))
+    throw Object.assign(new Error("ยอดเงินไม่ถูกต้อง"), { status: 400 });
+  const customerPdf = decodePdf(input.customerPdf);
+  const accountingPdf = decodePdf(input.accountingPdf);
+  if (JSON.stringify(input.snapshot).length > 300_000) throw Object.assign(new Error("ข้อมูลบิลใหญ่เกินกำหนด"), { status: 400 });
+  return { number, issueDate, type, customerName, subtotal, vat, total, customerPdf, accountingPdf };
+}
+
+async function listBillingDocuments(token) {
+  const config = billingConfig();
+  if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ดูทะเบียนบิล"), { status: 403 });
+  return tableRequest(config, "?select=id,document_number,document_type,issue_date,customer_name,subtotal,vat_amount,total_amount,status,customer_file_id,accounting_file_id,snapshot&order=issue_date.desc,created_at.desc&limit=500");
+}
+
+async function issueBillingDocument(token, input, auth) {
+  const config = billingConfig();
+  if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ออกบิล"), { status: 403 });
+  const doc = validateDocument(input);
+  const root = String(process.env.GOOGLE_BILLING_PARENT_FOLDER_ID || "root").trim();
+  const drive = google.drive({ version: "v3", auth });
+  let record;
+  try {
+    [record] = await tableRequest(config, "", "POST", {
+      document_number: doc.number, document_type: doc.type, issue_date: doc.issueDate,
+      booking_id: input.bookingId ? String(input.bookingId).slice(0, 100) : null,
+      customer_name: doc.customerName, customer_tax_id: String(input.snapshot?.clientTax || "").slice(0, 50),
+      subtotal: doc.subtotal, vat_amount: doc.vat, total_amount: doc.total,
+      snapshot: input.snapshot, status: "draft",
+    });
+  } catch (error) {
+    if (error.status !== 409) throw error;
+    [record] = await tableRequest(config, `?document_number=eq.${encodeURIComponent(doc.number)}&select=*`);
+    if (!record || JSON.stringify(record.snapshot) !== JSON.stringify(input.snapshot)) throw error;
+    if (record.status === "issued") return record;
+    if (record.status !== "draft") throw error;
+  }
+  const folderId = await ensureArchiveFolder(drive, root, doc.number, doc.issueDate);
+  async function upload(suffix, buffer) {
+    const name = `${doc.number}-${suffix}.pdf`;
+    const existing = await drive.files.list({
+      q: `name = '${name}' and '${folderId}' in parents and trashed = false`,
+      fields: "files(id,name)", pageSize: 10,
+    });
+    const found = existing.data.files?.find(file => file.name === name);
+    if (found) return found.id;
+    const response = await drive.files.create({
+      requestBody: { name, parents: [folderId], description: `Billing document ${doc.number}` },
+      media: { mimeType: "application/pdf", body: Readable.from(buffer) }, fields: "id",
+    });
+    return response.data.id;
+  }
+  const customerFileId = await upload("ลูกค้า", doc.customerPdf);
+  const accountingFileId = await upload("บัญชี", doc.accountingPdf);
+  const [issued] = await tableRequest(config, `?id=eq.${encodeURIComponent(record.id)}`, "PATCH", {
+    drive_folder_id: folderId, customer_file_id: customerFileId, accounting_file_id: accountingFileId,
+    status: "issued", issued_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+  });
+  return issued;
+}
+
+module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument };
