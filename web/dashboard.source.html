@@ -1497,6 +1497,7 @@ function billReadImage(event, field) {
 function billSwitchTab(tab) {
   var panels = { editor: 'billEditorPanel', settings: 'billSettingsPanel', history: 'billHistoryPanel' };
   Object.keys(panels).forEach(function (key) { $(panels[key]).hidden = key !== tab; $('billTab' + key.charAt(0).toUpperCase() + key.slice(1)).classList.toggle('on', key === tab); });
+  $('billStatus').hidden = tab !== 'editor';
   if (tab === 'history') billRenderHistory();
 }
 function billSyncDocument() {
