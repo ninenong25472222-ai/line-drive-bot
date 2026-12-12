@@ -71,7 +71,7 @@ function validateDocument(input) {
 async function listBillingDocuments(token) {
   const config = billingConfig();
   if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ดูทะเบียนบิล"), { status: 403 });
-  return tableRequest(config, "?select=id,document_number,document_type,issue_date,customer_name,subtotal,vat_amount,total_amount,status,customer_file_id,accounting_file_id,snapshot&order=issue_date.desc,created_at.desc&limit=500");
+  return tableRequest(config, "?select=id,document_number,document_type,issue_date,booking_id,customer_name,subtotal,vat_amount,total_amount,status,customer_file_id,accounting_file_id,snapshot&order=issue_date.desc,created_at.desc&limit=500");
 }
 
 async function issueBillingDocument(token, input, auth) {

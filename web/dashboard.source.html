@@ -304,6 +304,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 @media print{.billPageContent{height:276mm;min-height:276mm}.billOcrTools{display:none!important}}
 .billHistoryPanel{min-height:380px}.billHistoryHead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.billHistoryHead p{margin:3px 0 0}.billHistoryCount{background:#e9f4fb;color:#075e99;border-radius:999px;padding:5px 12px;white-space:nowrap;font-weight:700}.billHistoryFilters{display:grid;grid-template-columns:minmax(170px,2fr) minmax(160px,1fr) minmax(145px,1fr) auto;gap:9px;align-items:end;margin:18px 0 12px}.billHistoryFilters label{display:grid;gap:5px;color:var(--mut);font-size:12px}.billHistorySummary{padding:10px 12px;background:#eef7fc;border:1px solid #d2e7f4;border-radius:12px;margin-bottom:12px;font-size:13px;color:#28475d}.billHistoryGroup{margin:16px 0 8px;color:#35566e;font-size:14px}.billHistoryCard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;background:#fff;border:1px solid #d6e3ec;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(27,65,91,.05)}.billHistoryMeta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.billHistoryMeta b{font-size:16px;color:#153a54}.billHistoryTag{font-size:11px;font-weight:700;background:#fff0df;color:#a34c07;border-radius:999px;padding:3px 8px}.billHistoryLocal{background:#edf2f6;color:#526778}.billHistoryCustomer{font-weight:700}.billHistorySmall{font-size:12px;color:var(--mut);margin-top:5px;overflow-wrap:anywhere}.billHistoryAmount{text-align:right;white-space:nowrap}.billHistoryAmount strong{display:block;font-size:18px;color:#075e99;margin-bottom:8px}.billHistoryAmount button{border:0;background:#e7f3fb;color:#075e99;border-radius:9px;padding:8px 12px;font-weight:700;cursor:pointer}.billHistoryEmpty{text-align:center;padding:46px 16px;background:#fff;border:1px dashed #bbd3e3;border-radius:14px;color:var(--mut)}@media(max-width:700px){.billHistoryHead{display:block}.billHistoryCount{display:inline-block;margin-top:9px}.billHistoryFilters{grid-template-columns:1fr 1fr}.billHistoryFilters label:first-child{grid-column:1/-1}.billHistoryFilters button{min-height:40px}.billHistoryCard{grid-template-columns:1fr}.billHistoryAmount{display:flex;justify-content:space-between;align-items:center;text-align:left}.billHistoryAmount strong{margin:0}}
 #billCopyLabel{font-size:12px;font-weight:700;color:#526778;min-height:17px}.billCentralLinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.billCentralLinks a{font-size:12px;color:#075e99;background:#e7f3fb;border-radius:8px;padding:5px 8px;text-decoration:none}.billCentralLinks a:hover{text-decoration:underline}.billStatus:not([hidden]){margin:10px 18px;padding:12px 14px;border:1px solid #cde4f2;border-radius:12px;background:#f1f9ff;color:#174766}.billIssueResult{display:flex;gap:8px;flex-wrap:wrap;margin:0 18px 12px}.billIssueResult a{display:inline-block;padding:8px 12px;border-radius:9px;background:#e6f4ff;color:#075e99;font-weight:700;text-decoration:none}.billWorkflow{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}.billWorkflowStep{flex:1 1 100px;text-align:center;border-radius:9px;padding:8px;background:#eef2f5;color:#637482;font-size:12px;font-weight:700}.billWorkflowStep.done{background:#dff5e9;color:#126b41}.billWorkflowStep.draft{background:#fff0d5;color:#8a5008}.billHistoryDocuments{display:grid;gap:7px;margin-top:10px}.billHistoryDocument{border-top:1px solid #e5edf2;padding-top:9px}.billHistoryDocument strong{font-size:13px;color:#174766}.billHistoryDocument small{color:#647786;margin-left:7px}@media print{.billIssueResult{display:none!important}}
+.billFlowRow{background:#fff;border:1px solid #d6e3ec;border-radius:13px;padding:12px 14px;box-shadow:0 2px 8px rgba(27,65,91,.04)}.billFlowHead{display:flex;justify-content:space-between;align-items:center;gap:12px}.billFlowHead .billHistoryCustomer{font-size:15px}.billFlowHead button{border:0;background:transparent;color:#075e99;font-size:12px;font-weight:700;white-space:nowrap}.billFlowRow .billWorkflow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 0 6px}.billFlowRow .billWorkflowStep{min-width:0;padding:7px 5px;border-radius:5px;font-size:11px;line-height:1.3}.billFlowActions{display:flex;gap:6px;flex-wrap:wrap;padding-top:5px}.billFlowActions button{border:1px solid #b9d9ed;background:#f1f9ff;color:#075e99;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:700}.billFlowDetails{border-top:1px solid #e5edf2;margin-top:11px;padding-top:4px}.billFlowDetails[hidden]{display:none!important}@media(max-width:700px){.billFlowRow{padding:11px}.billFlowRow .billWorkflowStep{font-size:10px}.billFlowHead{align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -1565,7 +1566,37 @@ function billSnapshot() {
 function billDriveLink(id, label) {
   return id && /^[A-Za-z0-9_-]+$/.test(id) ? '<a href="https://drive.google.com/file/d/' + esc(id) + '/view" target="_blank" rel="noopener noreferrer">' + label + '</a>' : '';
 }
-function billCustomerKey(entry) { return String(entry.customer_name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase() || String(entry.document_number || ''); }
+function billCustomerKey(entry) { return entry.booking_id ? 'booking:' + String(entry.booking_id) : 'customer:' + (String(entry.customer_name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase() || String(entry.document_number || '')); }
+var BILL_DOCUMENT_TYPES = { quote: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', tax_invoice: 'ใบเสร็จรับเงิน / ใบกำกับภาษี' };
+function billSuggestedNumber(type) {
+  var prefix = { quote: 'QT', invoice: 'INV', tax_invoice: 'TAX' }[type];
+  return prefix + '-' + billDateForFile(todayISO()) + '-' + Date.now().toString(36).slice(-6).toUpperCase();
+}
+function billCreateFromCentral(id, type) {
+  var source = centralBills.find(function (entry) { return String(entry.id) === String(id); });
+  if (!source || source.status !== 'issued' || !source.snapshot || !BILL_DOCUMENT_TYPES[type]) return;
+  var saved = source.snapshot;
+  billReset();
+  billBookingId = source.booking_id || null;
+  $('billIssueResult').innerHTML = '';
+  $('billType').value = BILL_DOCUMENT_TYPES[type];
+  $('billDate').value = todayISO();
+  $('billNumber').value = billSuggestedNumber(type);
+  $('billFileName').value = billShortName($('billNumber').value);
+  $('billClientName').value = saved.clientName || source.customer_name || '';
+  $('billClientAddress').value = saved.clientAddress || '';
+  $('billClientTax').value = saved.clientTax || '';
+  $('billVat').checked = type === 'tax_invoice' ? true : saved.vat !== false;
+  $('billWht').checked = !!saved.wht;
+  $('billVatConfirmed').checked = false;
+  $('billNote').value = saved.note || '';
+  billApplyProfile(Object.assign({}, billProfile, saved.profile || {}));
+  $('billItems').innerHTML = '';
+  (Array.isArray(saved.items) ? saved.items : []).forEach(billAddItem);
+  if (!$('billItems').children.length) billAddItem();
+  billSwitchTab('editor'); billSyncDocument(); billCalculate();
+  $('billStatus').textContent = 'คัดลอกข้อมูลจาก ' + source.document_number + ' แล้ว · ตรวจเลขที่ใหม่ วันที่ ยอดเงิน และข้อมูลลูกค้าก่อนออกเอกสาร' + (type === 'tax_invoice' ? ' · ต้องตรวจข้อมูลภาษีและยืนยัน VAT อีกครั้ง' : '');
+}
 function billRenderHistory() {
   var query = $('billHistorySearch').value.trim().toLocaleLowerCase();
   var type = $('billHistoryType').value, month = $('billHistoryMonth').value;
@@ -1586,18 +1617,23 @@ function billRenderHistory() {
   var groups = new Map();
   centralEntries.forEach(function (entry) { var key = billCustomerKey(entry); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(entry); });
   $('billCentralList').innerHTML = centralEntries.length ? Array.from(groups.values()).map(function (documents) {
-    var latest = documents[0];
+    var latest = documents[0], key = billCustomerKey(latest);
+    var allDocuments = centralBills.filter(function (doc) { return billCustomerKey(doc) === key; });
+    var source = allDocuments.find(function (doc) { return doc.status === 'issued' && doc.snapshot; });
     var stages = [['quote', 'ใบเสนอราคา'], ['invoice', 'ใบแจ้งหนี้'], ['tax_invoice', 'ใบกำกับภาษี']].map(function (stage) {
-      var issued = documents.some(function (doc) { return doc.document_type === stage[0] && doc.status === 'issued'; });
-      var draft = !issued && documents.some(function (doc) { return doc.document_type === stage[0] && doc.status === 'draft'; });
+      var issued = allDocuments.some(function (doc) { return doc.document_type === stage[0] && doc.status === 'issued'; });
+      var draft = !issued && allDocuments.some(function (doc) { return doc.document_type === stage[0] && doc.status === 'draft'; });
       return '<span class="billWorkflowStep' + (issued ? ' done' : draft ? ' draft' : '') + '">' + esc(stage[1]) + ' · ' + (issued ? 'ออกแล้ว' : draft ? 'รอจัดเก็บ' : 'ยังไม่ออก') + '</span>';
     }).join('');
+    var actions = source ? [['quote', 'ใบเสนอราคา'], ['invoice', 'ใบแจ้งหนี้'], ['tax_invoice', 'ใบกำกับภาษี']].filter(function (stage) {
+      return !allDocuments.some(function (doc) { return doc.document_type === stage[0] && doc.status !== 'void'; });
+    }).map(function (stage) { return '<button type="button" data-bill-source="' + esc(source.id) + '" data-bill-type="' + stage[0] + '">+ สร้าง' + esc(stage[1]) + 'จากข้อมูลเดิม</button>'; }).join('') : '';
     var rows = documents.map(function (entry) {
       var label = { quote: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', tax_invoice: 'ใบกำกับภาษี', receipt: 'ใบเสร็จ' }[entry.document_type] || entry.document_type;
       var links = billDriveLink(entry.customer_file_id, 'ไฟล์ลูกค้า') + billDriveLink(entry.accounting_file_id, 'ไฟล์บัญชี');
       return '<div class="billHistoryDocument"><strong>' + esc(label) + ' · ' + esc(entry.document_number || '-') + '</strong><small>' + esc(entry.issue_date || '-') + ' · ' + esc(entry.status === 'issued' ? 'ออกแล้ว' : entry.status === 'void' ? 'ยกเลิก' : 'รอจัดเก็บ') + ' · ' + billMoney(entry.total_amount) + ' ฿</small><div class="billCentralLinks">' + (links || '<span class="muted">ยังไม่มีไฟล์ที่บันทึกสำเร็จ</span>') + '</div></div>';
     }).join('');
-    return '<article class="billHistoryCard"><div><div class="billHistoryCustomer">' + esc(latest.customer_name || '-') + '</div><div class="billHistorySmall">ออกเอกสารแล้ว ' + documents.filter(function (doc) { return doc.status === 'issued'; }).length + ' ฉบับในรายการที่แสดง</div><div class="billWorkflow" aria-label="สถานะการออกเอกสาร">' + stages + '</div><div class="billHistoryDocuments">' + rows + '</div></div></article>';
+    return '<article class="billFlowRow"><div class="billFlowHead"><div><div class="billHistoryCustomer">' + esc(latest.customer_name || '-') + '</div><div class="billHistorySmall">' + documents.filter(function (doc) { return doc.status === 'issued'; }).length + ' ฉบับที่ออกแล้ว · ล่าสุด ' + esc(latest.issue_date || '-') + '</div></div><button type="button" data-bill-toggle aria-expanded="false">ดูเอกสาร ▾</button></div><div class="billWorkflow" aria-label="สถานะการออกเอกสาร">' + stages + '</div><div class="billFlowActions">' + actions + '</div><div class="billFlowDetails" hidden><div class="billHistoryDocuments">' + rows + '</div></div></article>';
   }).join('') : '<div class="billHistoryEmpty">' + (centralBills.length ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีบิลในทะเบียนกลาง') + '</div>';
   if (!entries.length) { $('billHistoryList').innerHTML = '<div class="billHistoryEmpty">' + (billHistory.length ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีประวัติที่บันทึกในเครื่องนี้') + '</div>'; return; }
   var previousMonth = '';
@@ -1926,6 +1962,16 @@ $('billLogoInput').addEventListener('change', function (event) { billReadImage(e
 $('billSignatureInput').addEventListener('change', function (event) { billReadImage(event, 'signature'); });
 $('billSaveHistory').onclick = billSaveHistory;
 $('billHistoryList').addEventListener('click', function (e) { var button = e.target.closest('[data-bill-history]'); if (button) billLoadHistory(button.dataset.billHistory); });
+$('billCentralList').addEventListener('click', function (e) {
+  var create = e.target.closest('[data-bill-source]');
+  if (create) { billCreateFromCentral(create.dataset.billSource, create.dataset.billType); return; }
+  var toggle = e.target.closest('[data-bill-toggle]');
+  if (!toggle) return;
+  var details = toggle.closest('.billFlowRow').querySelector('.billFlowDetails');
+  details.hidden = !details.hidden;
+  toggle.setAttribute('aria-expanded', String(!details.hidden));
+  toggle.textContent = details.hidden ? 'ดูเอกสาร ▾' : 'ซ่อนเอกสาร ▴';
+});
 ['billHistorySearch', 'billHistoryType', 'billHistoryMonth'].forEach(function (id) { $(id).addEventListener('input', billRenderHistory); $(id).addEventListener('change', billRenderHistory); });
 $('billHistoryReset').onclick = function () { $('billHistorySearch').value = ''; $('billHistoryType').value = ''; $('billHistoryMonth').value = ''; billRenderHistory(); };
 $('billDownload').onclick = billDownloadPdf;

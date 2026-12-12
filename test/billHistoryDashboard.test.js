@@ -21,6 +21,16 @@ test('billing issues on one click and keeps result visible in history', () => {
   assert.match(html, /billWorkflowStep/);
 });
 
+test('central history supports expanding a compact row and reusing an issued document', () => {
+  assert.match(html, /class="billFlowRow"/);
+  assert.match(html, /data-bill-toggle/);
+  assert.match(html, /data-bill-source/);
+  assert.match(html, /function billCreateFromCentral\(id, type\)/);
+  assert.match(html, /source\.status !== 'issued'/);
+  assert.match(html, /billSuggestedNumber\(type\)/);
+  assert.match(html, /billVatConfirmed'\)\.checked = false/);
+});
+
 test('dashboard inline JavaScript remains parseable', () => {
   const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).filter(Boolean);
