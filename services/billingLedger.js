@@ -48,7 +48,7 @@ function decodePdf(value) {
 function validateDocument(input) {
   const number = String(input.number || "").trim();
   const issueDate = String(input.date || "").trim();
-  try { archivePath(number, issueDate); }
+  try { archivePath(number, issueDate, "ลูกค้า"); }
   catch { throw Object.assign(new Error("เลขที่หรือวันที่เอกสารไม่ถูกต้อง"), { status: 400 }); }
   const type = { "ใบแจ้งหนี้": "invoice", "ใบเสนอราคา": "quote", "ใบเสร็จรับเงิน / ใบกำกับภาษี": "tax_invoice" }[input.type];
   if (!type) throw Object.assign(new Error("ประเภทเอกสารไม่ถูกต้อง"), { status: 400 });
@@ -96,8 +96,9 @@ async function issueBillingDocument(token, input, auth) {
     if (record.status === "issued") return record;
     if (record.status !== "draft") throw error;
   }
-  const folderId = await ensureArchiveFolder(drive, root, doc.number, doc.issueDate);
-  async function upload(suffix, buffer) {
+  const customerFolderId = await ensureArchiveFolder(drive, root, doc.number, doc.issueDate, "ลูกค้า");
+  const accountingFolderId = await ensureArchiveFolder(drive, root, doc.number, doc.issueDate, "บัญชี");
+  async function upload(suffix, folderId, buffer) {
     const name = `${doc.number}-${suffix}.pdf`;
     const existing = await drive.files.list({
       q: `name = '${name}' and '${folderId}' in parents and trashed = false`,
@@ -111,10 +112,10 @@ async function issueBillingDocument(token, input, auth) {
     });
     return response.data.id;
   }
-  const customerFileId = await upload("ลูกค้า", doc.customerPdf);
-  const accountingFileId = await upload("บัญชี", doc.accountingPdf);
+  const customerFileId = await upload("ลูกค้า", customerFolderId, doc.customerPdf);
+  const accountingFileId = await upload("บัญชี", accountingFolderId, doc.accountingPdf);
   const [issued] = await tableRequest(config, `?id=eq.${encodeURIComponent(record.id)}`, "PATCH", {
-    drive_folder_id: folderId, customer_file_id: customerFileId, accounting_file_id: accountingFileId,
+    drive_folder_id: customerFolderId, customer_file_id: customerFileId, accounting_file_id: accountingFileId,
     status: "issued", issued_at: new Date().toISOString(), updated_at: new Date().toISOString(),
   });
   return issued;

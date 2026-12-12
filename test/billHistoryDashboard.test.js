@@ -10,8 +10,15 @@ test('bill history has search, type, month and clear filters', () => {
   for (const id of ['billHistorySearch', 'billHistoryType', 'billHistoryMonth', 'billHistoryReset', 'billHistoryCount', 'billHistorySummary', 'billHistoryList']) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
-  assert.match(html, /ยังไม่ใช่ทะเบียนบิลกลางหรือไฟล์ใน Drive/);
+  assert.match(html, /ทะเบียนกลางแสดงเอกสารที่ออกและไฟล์ใน Drive/);
   assert.match(html, /ไม่ใช่รายงานภาษี/);
+});
+
+test('billing issues on one click and keeps result visible in history', () => {
+  assert.doesNotMatch(html, /billIssueConfirmation/);
+  assert.match(html, /'billStatus'\)\.hidden = false/);
+  assert.match(html, /billIssueResult/);
+  assert.match(html, /billWorkflowStep/);
 });
 
 test('dashboard inline JavaScript remains parseable', () => {

@@ -303,7 +303,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 @media(max-width:700px){.billPdfExporting .billTop{grid-template-columns:minmax(0,1fr) 200px;gap:8px}.billPdfExporting .billCompanyHeader{gap:8px}.billPdfExporting .billLogoBox{width:44px;height:44px;flex-basis:44px}.billPdfExporting .billCompany input{font-size:14px}.billPdfExporting .billCompany textarea{font-size:9px}.billPdfExporting .billRight h3{font-size:16px}.billPdfExporting .billRight input{width:94px}.billPdfExporting .billClientRow{grid-template-columns:125px minmax(0,1fr)}}
 @media print{.billPageContent{height:276mm;min-height:276mm}.billOcrTools{display:none!important}}
 .billHistoryPanel{min-height:380px}.billHistoryHead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.billHistoryHead p{margin:3px 0 0}.billHistoryCount{background:#e9f4fb;color:#075e99;border-radius:999px;padding:5px 12px;white-space:nowrap;font-weight:700}.billHistoryFilters{display:grid;grid-template-columns:minmax(170px,2fr) minmax(160px,1fr) minmax(145px,1fr) auto;gap:9px;align-items:end;margin:18px 0 12px}.billHistoryFilters label{display:grid;gap:5px;color:var(--mut);font-size:12px}.billHistorySummary{padding:10px 12px;background:#eef7fc;border:1px solid #d2e7f4;border-radius:12px;margin-bottom:12px;font-size:13px;color:#28475d}.billHistoryGroup{margin:16px 0 8px;color:#35566e;font-size:14px}.billHistoryCard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;background:#fff;border:1px solid #d6e3ec;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(27,65,91,.05)}.billHistoryMeta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.billHistoryMeta b{font-size:16px;color:#153a54}.billHistoryTag{font-size:11px;font-weight:700;background:#fff0df;color:#a34c07;border-radius:999px;padding:3px 8px}.billHistoryLocal{background:#edf2f6;color:#526778}.billHistoryCustomer{font-weight:700}.billHistorySmall{font-size:12px;color:var(--mut);margin-top:5px;overflow-wrap:anywhere}.billHistoryAmount{text-align:right;white-space:nowrap}.billHistoryAmount strong{display:block;font-size:18px;color:#075e99;margin-bottom:8px}.billHistoryAmount button{border:0;background:#e7f3fb;color:#075e99;border-radius:9px;padding:8px 12px;font-weight:700;cursor:pointer}.billHistoryEmpty{text-align:center;padding:46px 16px;background:#fff;border:1px dashed #bbd3e3;border-radius:14px;color:var(--mut)}@media(max-width:700px){.billHistoryHead{display:block}.billHistoryCount{display:inline-block;margin-top:9px}.billHistoryFilters{grid-template-columns:1fr 1fr}.billHistoryFilters label:first-child{grid-column:1/-1}.billHistoryFilters button{min-height:40px}.billHistoryCard{grid-template-columns:1fr}.billHistoryAmount{display:flex;justify-content:space-between;align-items:center;text-align:left}.billHistoryAmount strong{margin:0}}
-#billCopyLabel{font-size:12px;font-weight:700;color:#526778;min-height:17px}.billCentralLinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.billCentralLinks a{font-size:12px;color:#075e99;background:#e7f3fb;border-radius:8px;padding:5px 8px;text-decoration:none}.billCentralLinks a:hover{text-decoration:underline}
+#billCopyLabel{font-size:12px;font-weight:700;color:#526778;min-height:17px}.billCentralLinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.billCentralLinks a{font-size:12px;color:#075e99;background:#e7f3fb;border-radius:8px;padding:5px 8px;text-decoration:none}.billCentralLinks a:hover{text-decoration:underline}.billStatus:not([hidden]){margin:10px 18px;padding:12px 14px;border:1px solid #cde4f2;border-radius:12px;background:#f1f9ff;color:#174766}.billIssueResult{display:flex;gap:8px;flex-wrap:wrap;margin:0 18px 12px}.billIssueResult a{display:inline-block;padding:8px 12px;border-radius:9px;background:#e6f4ff;color:#075e99;font-weight:700;text-decoration:none}.billWorkflow{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}.billWorkflowStep{flex:1 1 100px;text-align:center;border-radius:9px;padding:8px;background:#eef2f5;color:#637482;font-size:12px;font-weight:700}.billWorkflowStep.done{background:#dff5e9;color:#126b41}.billWorkflowStep.draft{background:#fff0d5;color:#8a5008}.billHistoryDocuments{display:grid;gap:7px;margin-top:10px}.billHistoryDocument{border-top:1px solid #e5edf2;padding-top:9px}.billHistoryDocument strong{font-size:13px;color:#174766}.billHistoryDocument small{color:#647786;margin-left:7px}@media print{.billIssueResult{display:none!important}}
 </style>
 </head>
 <body>
@@ -542,10 +542,10 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
       </article>
     </div>
     </div>
-    <div class="billStatus" id="billStatus" role="status"></div>
+    <div class="billStatus" id="billStatus" role="status"></div><div class="billIssueResult" id="billIssueResult" aria-live="polite"></div>
     <section class="billPanel" id="billSettingsPanel" hidden><h3>ตั้งค่าบริษัท</h3><p class="muted">ข้อมูลนี้เก็บไว้ในเบราว์เซอร์เครื่องนี้ และจะแสดงบนเอกสารเมื่อบันทึกแล้ว</p><div class="billSettingsGrid"><div><label>ชื่อบริษัท<input class="ctl" id="billProfileName"></label><label>ที่อยู่<textarea class="ctl" id="billProfileAddress" rows="3"></textarea></label><label>เบอร์โทร<input class="ctl" id="billProfilePhone"></label><label>Tax ID<input class="ctl" id="billProfileTax"></label></div><div><label>โลโก้<input class="ctl" id="billLogoInput" type="file" accept="image/*"></label><div class="billUploadHint" id="billLogoHint">ยังไม่ได้เลือกรูปโลโก้</div><label>ลายเซ็น<input class="ctl" id="billSignatureInput" type="file" accept="image/*"></label><div class="billUploadHint" id="billSignatureHint">ยังไม่ได้เลือกรูปลายเซ็น</div><button class="btn save" id="billSaveProfile" type="button">บันทึกข้อมูล</button></div></div></section>
     <section class="billPanel billHistoryPanel" id="billHistoryPanel" hidden>
-      <div class="billHistoryHead"><div><h3>ประวัติบิล</h3><p class="muted">รายการในหน้านี้บันทึกเฉพาะเบราว์เซอร์เครื่องนี้ ยังไม่ใช่ทะเบียนบิลกลางหรือไฟล์ใน Drive</p></div><span class="billHistoryCount" id="billHistoryCount">0 รายการ</span></div>
+      <div class="billHistoryHead"><div><h3>ประวัติบิล</h3><p class="muted">ทะเบียนกลางแสดงเอกสารที่ออกและไฟล์ใน Drive ส่วนประวัติเฉพาะเครื่องเป็นร่างที่บันทึกไว้ในเบราว์เซอร์</p></div><span class="billHistoryCount" id="billHistoryCount">0 รายการ</span></div>
       <div class="billHistoryFilters"><label>ค้นหา<input class="ctl" id="billHistorySearch" type="search" placeholder="เลขบิล ชื่อลูกค้า หรือชื่อไฟล์"></label><label>ประเภท<select class="ctl" id="billHistoryType"><option value="">ทุกประเภท</option><option value="ใบแจ้งหนี้">ใบแจ้งหนี้</option><option value="ใบเสนอราคา">ใบเสนอราคา</option><option value="ใบเสร็จรับเงิน / ใบกำกับภาษี">ใบเสร็จรับเงิน / ใบกำกับภาษี</option></select></label><label>เดือน<input class="ctl" id="billHistoryMonth" type="month"></label><button class="btn" id="billHistoryReset" type="button">ล้างตัวกรอง</button></div>
       <div class="billHistorySummary" id="billHistorySummary" role="status"></div>
       <h4 class="billHistoryGroup">ทะเบียนบิลกลาง · Google Drive</h4><div class="billHistoryList" id="billCentralList"><div class="billHistoryEmpty">กำลังโหลดทะเบียนบิล…</div></div>
@@ -1461,7 +1461,7 @@ function closeMonthlySummary() { $('monthlySummaryModal').hidden = true; }
 
 /* ====== ออกบิล / ใบกำกับภาษี ====== */
 var BILL_DEFAULT_PROFILE = { name: 'ห้างหุ้นส่วนจำกัด จิราพร คาร์เร้นท์ ( JIRAPORNCARRET )', address: '21 หมู่ที่ 3 ต.หัวเตย อ.พุนพิน จ.สุราษฎร์ธานี 84130', phone: '095-032-8080, 062-928-1405', tax: '0843566002448', logo: '/assets/jiraporn-car-rent-logo.png', signature: '' };
-var billProfile = BILL_DEFAULT_PROFILE, billHistory = [], centralBills = [], billBookingId = null, billIssueConfirmation = null, html2pdfLoader = null;
+var billProfile = BILL_DEFAULT_PROFILE, billHistory = [], centralBills = [], billBookingId = null, html2pdfLoader = null;
 try { billProfile = Object.assign({}, BILL_DEFAULT_PROFILE, JSON.parse(localStorage.getItem('rental_bill_profile_v1') || '{}')); billHistory = JSON.parse(localStorage.getItem('rental_bill_history_v1') || '[]'); if (!Array.isArray(billHistory)) billHistory = []; } catch (e) {}
 if (billProfile.name === 'ห้างหุ้นส่วนจำกัด จิราพร คาร์เร้นท์') billProfile.name = BILL_DEFAULT_PROFILE.name;
 if (!billProfile.phone) billProfile.phone = BILL_DEFAULT_PROFILE.phone;
@@ -1501,7 +1501,7 @@ function billReadImage(event, field) {
 function billSwitchTab(tab) {
   var panels = { editor: 'billEditorPanel', settings: 'billSettingsPanel', history: 'billHistoryPanel' };
   Object.keys(panels).forEach(function (key) { $(panels[key]).hidden = key !== tab; $('billTab' + key.charAt(0).toUpperCase() + key.slice(1)).classList.toggle('on', key === tab); });
-  $('billStatus').hidden = tab !== 'editor';
+  $('billStatus').hidden = false;
   if (tab === 'history') { billRenderHistory(); billLoadCentralHistory(); }
 }
 function billSyncDocument() {
@@ -1547,7 +1547,7 @@ function billDescription(row) {
   return 'ค่าเช่ารถ ' + (row.car || '') + dates;
 }
 function openBilling(id) {
-  billIssueConfirmation = null; $('billIssue').textContent = 'ออกและเก็บบิลใน Drive';
+  $('billIssueResult').innerHTML = '';
   billReset();
   var row = id && rows.find(function (item) { return String(item.id) === String(id); });
   billBookingId = row ? String(row.id) : null;
@@ -1562,6 +1562,10 @@ function closeBilling() { $('billingModal').hidden = true; }
 function billSnapshot() {
   return { id: Date.now(), number: $('billNumber').value.trim(), date: $('billDate').value, type: $('billType').value, fileName: billShortName($('billFileName').value), clientName: $('billClientName').value.trim(), clientAddress: $('billClientAddress').value, clientTax: $('billClientTax').value, vat: $('billVat').checked, wht: $('billWht').checked, note: $('billNote').value, items: billItemsValue(), profile: { name: $('billCompanyName').value, address: $('billCompanyAddress').value, phone: $('billCompanyPhone').value, tax: $('billCompanyTax').value, logo: billProfile.logo || '', signature: billProfile.signature || '' }, total: $('billGrand').textContent };
 }
+function billDriveLink(id, label) {
+  return id && /^[A-Za-z0-9_-]+$/.test(id) ? '<a href="https://drive.google.com/file/d/' + esc(id) + '/view" target="_blank" rel="noopener noreferrer">' + label + '</a>' : '';
+}
+function billCustomerKey(entry) { return String(entry.customer_name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase() || String(entry.document_number || ''); }
 function billRenderHistory() {
   var query = $('billHistorySearch').value.trim().toLocaleLowerCase();
   var type = $('billHistoryType').value, month = $('billHistoryMonth').value;
@@ -1579,9 +1583,21 @@ function billRenderHistory() {
   $('billHistoryCount').textContent = (entries.length + centralEntries.length) + ' รายการที่แสดง';
   var sum = entries.reduce(function (total, entry) { return total + (Number(String(entry.total || '').replace(/,/g, '')) || 0); }, 0);
   $('billHistorySummary').textContent = 'ทะเบียนกลาง ' + centralEntries.length + ' รายการ · ยอดตามทะเบียน ' + billMoney(centralEntries.reduce(function (total, entry) { return total + (Number(entry.total_amount) || 0); }, 0)) + ' บาท | ในเครื่อง ' + entries.length + ' รายการ · ' + billMoney(sum) + ' บาท (ไม่ใช่รายงานภาษี)';
-  $('billCentralList').innerHTML = centralEntries.length ? centralEntries.map(function (entry) {
-    var fileLink = function (id, label) { return id && /^[A-Za-z0-9_-]+$/.test(id) ? '<a href="https://drive.google.com/file/d/' + esc(id) + '/view" target="_blank" rel="noopener noreferrer">' + label + '</a>' : ''; };
-    return '<article class="billHistoryCard"><div><div class="billHistoryMeta"><b>' + esc(entry.document_number || '-') + '</b><span class="billHistoryTag">' + esc(({ invoice: 'ใบแจ้งหนี้', quote: 'ใบเสนอราคา', tax_invoice: 'ใบกำกับภาษี', receipt: 'ใบเสร็จ' })[entry.document_type] || entry.document_type) + '</span><span class="billHistoryTag billHistoryLocal">' + esc(entry.status === 'issued' ? 'ออกแล้ว' : entry.status === 'void' ? 'ยกเลิก' : 'รอจัดเก็บ') + '</span></div><div class="billHistoryCustomer">' + esc(entry.customer_name || '-') + '</div><div class="billHistorySmall">วันที่ ' + esc(entry.issue_date || '-') + '</div><div class="billCentralLinks">' + fileLink(entry.customer_file_id, 'ไฟล์ลูกค้า') + fileLink(entry.accounting_file_id, 'ไฟล์บัญชี') + '</div></div><div class="billHistoryAmount"><strong>' + billMoney(entry.total_amount) + ' ฿</strong></div></article>';
+  var groups = new Map();
+  centralEntries.forEach(function (entry) { var key = billCustomerKey(entry); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(entry); });
+  $('billCentralList').innerHTML = centralEntries.length ? Array.from(groups.values()).map(function (documents) {
+    var latest = documents[0];
+    var stages = [['quote', 'ใบเสนอราคา'], ['invoice', 'ใบแจ้งหนี้'], ['tax_invoice', 'ใบกำกับภาษี']].map(function (stage) {
+      var issued = documents.some(function (doc) { return doc.document_type === stage[0] && doc.status === 'issued'; });
+      var draft = !issued && documents.some(function (doc) { return doc.document_type === stage[0] && doc.status === 'draft'; });
+      return '<span class="billWorkflowStep' + (issued ? ' done' : draft ? ' draft' : '') + '">' + esc(stage[1]) + ' · ' + (issued ? 'ออกแล้ว' : draft ? 'รอจัดเก็บ' : 'ยังไม่ออก') + '</span>';
+    }).join('');
+    var rows = documents.map(function (entry) {
+      var label = { quote: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', tax_invoice: 'ใบกำกับภาษี', receipt: 'ใบเสร็จ' }[entry.document_type] || entry.document_type;
+      var links = billDriveLink(entry.customer_file_id, 'ไฟล์ลูกค้า') + billDriveLink(entry.accounting_file_id, 'ไฟล์บัญชี');
+      return '<div class="billHistoryDocument"><strong>' + esc(label) + ' · ' + esc(entry.document_number || '-') + '</strong><small>' + esc(entry.issue_date || '-') + ' · ' + esc(entry.status === 'issued' ? 'ออกแล้ว' : entry.status === 'void' ? 'ยกเลิก' : 'รอจัดเก็บ') + ' · ' + billMoney(entry.total_amount) + ' ฿</small><div class="billCentralLinks">' + (links || '<span class="muted">ยังไม่มีไฟล์ที่บันทึกสำเร็จ</span>') + '</div></div>';
+    }).join('');
+    return '<article class="billHistoryCard"><div><div class="billHistoryCustomer">' + esc(latest.customer_name || '-') + '</div><div class="billHistorySmall">ออกเอกสารแล้ว ' + documents.filter(function (doc) { return doc.status === 'issued'; }).length + ' ฉบับในรายการที่แสดง</div><div class="billWorkflow" aria-label="สถานะการออกเอกสาร">' + stages + '</div><div class="billHistoryDocuments">' + rows + '</div></div></article>';
   }).join('') : '<div class="billHistoryEmpty">' + (centralBills.length ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีบิลในทะเบียนกลาง') + '</div>';
   if (!entries.length) { $('billHistoryList').innerHTML = '<div class="billHistoryEmpty">' + (billHistory.length ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีประวัติที่บันทึกในเครื่องนี้') + '</div>'; return; }
   var previousMonth = '';
@@ -1612,7 +1628,7 @@ function billSaveHistory() {
 }
 function billLoadHistory(id) {
   var entry = billHistory.find(function (item) { return String(item.id) === String(id); }); if (!entry) return;
-  billBookingId = null; billIssueConfirmation = null; $('billIssue').textContent = 'ออกและเก็บบิลใน Drive'; $('billVatConfirmed').checked = false;
+  billBookingId = null; $('billVatConfirmed').checked = false; $('billIssueResult').innerHTML = '';
   $('billNumber').value = entry.number || ''; $('billDate').value = entry.date || todayISO(); $('billType').value = entry.type === 'ใบแจ้งหนี้ / ใบกำกับภาษี' ? 'ใบแจ้งหนี้' : (entry.type || 'ใบแจ้งหนี้'); $('billFileName').value = entry.fileName || billShortName(entry.number);
   $('billClientName').value = entry.clientName || ''; $('billClientAddress').value = entry.clientAddress || ''; $('billClientTax').value = entry.clientTax || ''; $('billVat').checked = entry.vat !== false; $('billWht').checked = !!entry.wht; $('billNote').value = entry.note || '';
   var profile = Object.assign({}, billProfile, entry.profile || {}); billApplyProfile(profile);
@@ -1711,15 +1727,8 @@ async function billIssueToDrive() {
   if (!$('billNumber').value.trim() || !$('billDate').value || !$('billClientName').value.trim()) { $('billStatus').textContent = 'กรอกเลขที่ วันที่ และชื่อลูกค้าให้ครบ'; return; }
   if ($('billType').value === 'ใบเสร็จรับเงิน / ใบกำกับภาษี' && !$('billVatConfirmed').checked) { $('billStatus').textContent = 'ยืนยันสถานะจดทะเบียน VAT ก่อนออกใบกำกับภาษี'; return; }
   billCalculate();
-  var confirmation = JSON.stringify(billSnapshot());
-  if (billIssueConfirmation !== confirmation) {
-    billIssueConfirmation = confirmation;
-    button.textContent = 'ยืนยันออกและเก็บบิล';
-    $('billStatus').textContent = 'ตรวจเลขที่และยอดเงินอีกครั้ง แล้วกด “ยืนยันออกและเก็บบิล” เพื่อสร้าง PDF สองฉบับใน Drive';
-    return;
-  }
-  billIssueConfirmation = null; button.textContent = 'ออกและเก็บบิลใน Drive';
   button.disabled = true;
+  $('billIssueResult').innerHTML = '';
   $('billStatus').textContent = 'กำลังสร้าง PDF ลูกค้าและบัญชี…';
   try {
     var snapshot = billSnapshot();
@@ -1735,7 +1744,9 @@ async function billIssueToDrive() {
     });
     var data = await response.json();
     if (!response.ok) throw new Error(data.error || 'จัดเก็บบิลไม่สำเร็จ');
-    $('billStatus').textContent = 'ออกบิลและเก็บไฟล์ลูกค้า/บัญชีใน Drive เรียบร้อยแล้ว';
+    if (!data.document || data.document.status !== 'issued' || !data.document.customer_file_id || !data.document.accounting_file_id) throw new Error('ระบบยังไม่ยืนยันว่าเก็บไฟล์ครบทั้งสองฉบับ กรุณาตรวจทะเบียนก่อนออกซ้ำ');
+    $('billStatus').textContent = 'ออกบิล ' + data.document.document_number + ' และเก็บไฟล์ลูกค้า/บัญชีใน Drive เรียบร้อยแล้ว';
+    $('billIssueResult').innerHTML = billDriveLink(data.document.customer_file_id, 'เปิดไฟล์ลูกค้า') + billDriveLink(data.document.accounting_file_id, 'เปิดไฟล์บัญชี');
     await billLoadCentralHistory();
     billSwitchTab('history');
   } catch (error) { $('billStatus').textContent = 'ยังออกบิลไม่สำเร็จ: ' + (error.message || 'เกิดข้อผิดพลาด'); }

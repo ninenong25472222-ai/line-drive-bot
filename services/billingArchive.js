@@ -6,13 +6,14 @@ function safeSegment(value) {
   return segment;
 }
 
-function archivePath(number, issueDate) {
+function archivePath(number, issueDate, copy) {
   const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(issueDate || ""));
   if (!match || Number(match[2]) < 1 || Number(match[2]) > 12 ||
       new Date(`${issueDate}T00:00:00Z`).toISOString().slice(0, 10) !== issueDate) {
     throw new Error("Invalid issue date");
   }
-  return ["บิลภาษี", match[1], match[2], safeSegment(number)];
+  if (copy !== "ลูกค้า" && copy !== "บัญชี") throw new Error("Invalid billing copy");
+  return ["บิลภาษี", copy, match[1], match[2], safeSegment(number)];
 }
 
 async function findOrCreateFolder(drive, name, parentId) {
@@ -28,10 +29,10 @@ async function findOrCreateFolder(drive, name, parentId) {
   return created.data.id;
 }
 
-async function ensureArchiveFolder(drive, rootId, number, issueDate) {
+async function ensureArchiveFolder(drive, rootId, number, issueDate, copy) {
   let parentId = String(rootId || "").trim();
   if (!parentId) throw new Error("Archive root folder is not configured");
-  for (const segment of archivePath(number, issueDate)) {
+  for (const segment of archivePath(number, issueDate, copy)) {
     parentId = await findOrCreateFolder(drive, segment, parentId);
   }
   return parentId;
