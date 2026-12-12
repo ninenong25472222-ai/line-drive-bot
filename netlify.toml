@@ -41,3 +41,8 @@
   from = "/api/billing"
   to = "/.netlify/functions/billing"
   status = 200
+
+[[redirects]]
+  from = "/api/billing/void"
+  to = "/.netlify/functions/billing-void"
+  status = 200

@@ -71,7 +71,7 @@ function validateDocument(input) {
 async function listBillingDocuments(token) {
   const config = billingConfig();
   if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ดูทะเบียนบิล"), { status: 403 });
-  return tableRequest(config, "?select=id,document_number,document_type,issue_date,booking_id,customer_name,subtotal,vat_amount,total_amount,status,customer_file_id,accounting_file_id,snapshot&order=issue_date.desc,created_at.desc&limit=500");
+  return tableRequest(config, "?select=id,document_number,document_type,issue_date,booking_id,customer_name,subtotal,vat_amount,total_amount,status,void_reason,voided_at,customer_file_id,accounting_file_id,snapshot&order=issue_date.desc,created_at.desc&limit=500");
 }
 
 async function issueBillingDocument(token, input, auth) {
@@ -121,4 +121,36 @@ async function issueBillingDocument(token, input, auth) {
   return issued;
 }
 
-module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument };
+async function voidBillingDocument(token, input, auth) {
+  const config = billingConfig();
+  if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ยกเลิกบิล"), { status: 403 });
+  const id = String(input.id || "").trim();
+  const reason = String(input.reason || "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+    throw Object.assign(new Error("ไม่พบเอกสารที่ต้องการยกเลิก"), { status: 400 });
+  if (reason.length < 3 || reason.length > 500)
+    throw Object.assign(new Error("กรุณาระบุเหตุผลการยกเลิก 3–500 ตัวอักษร"), { status: 400 });
+  let [record] = await tableRequest(config, `?id=eq.${id}&select=id,document_number,document_type,status,void_reason,customer_file_id,accounting_file_id`);
+  if (!record) throw Object.assign(new Error("ไม่พบเอกสารในทะเบียนกลาง"), { status: 404 });
+  if (!['issued', 'void'].includes(record.status))
+    throw Object.assign(new Error("เอกสารนี้ยังออกไม่สำเร็จ จึงยกเลิกด้วยวิธีนี้ไม่ได้"), { status: 409 });
+  if (record.status === 'issued') {
+    const now = new Date().toISOString();
+    [record] = await tableRequest(config, `?id=eq.${id}&status=eq.issued`, "PATCH", {
+      status: "void", void_reason: reason, voided_at: now, updated_at: now,
+    });
+    if (!record) throw Object.assign(new Error("สถานะเอกสารเปลี่ยนระหว่างยกเลิก กรุณารีเฟรช"), { status: 409 });
+  }
+  if (record.document_type === 'tax_invoice') return { document: record, filesRetained: true };
+  const drive = google.drive({ version: "v3", auth });
+  try {
+    for (const fileId of new Set([record.customer_file_id, record.accounting_file_id].filter(Boolean))) {
+      await drive.files.update({ fileId, requestBody: { trashed: true }, fields: "id,trashed" });
+    }
+  } catch {
+    throw Object.assign(new Error("ยกเลิกในทะเบียนแล้ว แต่ย้ายไฟล์ไปถังขยะ Drive ไม่ครบ กรุณากดจัดการไฟล์อีกครั้ง"), { status: 502 });
+  }
+  return { document: record, filesTrashed: true };
+}
+
+module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument };

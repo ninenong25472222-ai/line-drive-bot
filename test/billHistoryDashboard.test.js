@@ -26,9 +26,17 @@ test('central history supports expanding a compact row and reusing an issued doc
   assert.match(html, /data-bill-toggle/);
   assert.match(html, /data-bill-source/);
   assert.match(html, /function billCreateFromCentral\(id, type\)/);
-  assert.match(html, /source\.status !== 'issued'/);
+  assert.match(html, /!\['issued', 'void'\]\.includes\(source\.status\)/);
   assert.match(html, /billSuggestedNumber\(type\)/);
-  assert.match(html, /billVatConfirmed'\)\.checked = false/);
+  assert.match(html, /billVatConfirmed'\)\.checked = type === 'tax_invoice'/);
+});
+
+test('tax selection auto-checks VAT while cancellation requires a reason', () => {
+  assert.match(html, /function billTypeChanged\(\)/);
+  assert.match(html, /billVatConfirmed'\)\.checked = isTax/);
+  assert.match(html, /billVat'\)\.checked = true/);
+  assert.match(html, /function billVoidCentral\(id, retry\)/);
+  assert.match(html, /data-bill-void/);
 });
 
 test('dashboard inline JavaScript remains parseable', () => {

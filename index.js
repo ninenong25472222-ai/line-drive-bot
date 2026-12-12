@@ -2,7 +2,7 @@ require("dotenv").config();
 
 const { readBookingDocument } = require("./services/bookingDocumentService");
 const { readBookingPdfFromDrive } = require("./services/driveBookingReader");
-const { listBillingDocuments, issueBillingDocument } = require("./services/billingLedger");
+const { listBillingDocuments, issueBillingDocument, voidBillingDocument } = require("./services/billingLedger");
 const { savePartnerUpload } = require("./services/rentalProService");
 const { syncAppSheetBookings } = require("./services/appSheetSyncService");
 const { repairAppSheetPdfLinks } = require("./services/appSheetPdfLinkService");
@@ -1433,6 +1433,15 @@ app.post("/admin/billing", express.json({ limit: "18mb" }), async (req, res) => 
     } catch (error) {
         console.warn("BILLING_ISSUE_FAILED", error.status || 500);
         return res.status(error.status || 500).json({ error: error.message || "ออกบิลไม่สำเร็จ" });
+    }
+});
+
+app.post("/admin/billing/void", express.json({ limit: "16kb" }), async (req, res) => {
+    try {
+        return res.json(await voidBillingDocument(cleanText(req.get("x-booking-edit-token") || ""), req.body || {}, auth));
+    } catch (error) {
+        console.warn("BILLING_VOID_FAILED", error.status || 500);
+        return res.status(error.status || 500).json({ error: error.message || "ยกเลิกบิลไม่สำเร็จ" });
     }
 });
 
