@@ -6,6 +6,31 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '../web/dashboard.source.html'), 'utf8');
 
+test('type changes sync generated numbers, preserve custom fields and clear old VAT notices', () => {
+  const fields = {};
+  const $ = name => fields[name] ||= {};
+  const ctx = { $, crypto: require('node:crypto').webcrypto, todayISO: () => '2026-12-12',
+    billDateForFile: () => '20261212', billShortName: x => x, billSyncDocument() {}, billCalculate() {} };
+  for (const name of ['billSuggestedNumber', 'billTypeChanged']) {
+    const start = html.indexOf('function ' + name + '(');
+    vm.runInNewContext(html.slice(start, html.indexOf('\n}', start) + 2), ctx);
+  }
+  $('billNumber').value = $('billFileName').value = ctx.billAutoNumber = 'INV-001';
+  $('billType').value = 'ใบเสร็จรับเงิน / ใบกำกับภาษี';
+  ctx.billTypeChanged();
+  assert.match($('billNumber').value, /^TAX-20261212-[A-Z0-9]{7}$/);
+  assert.equal($('billFileName').value, $('billNumber').value);
+  assert.equal($('billVatConfirmed').checked, true);
+  $('billNumber').value = 'CUSTOM';
+  $('billFileName').value = 'short';
+  $('billType').value = 'ใบเสนอราคา';
+  ctx.billTypeChanged();
+  assert.equal($('billNumber').value, 'CUSTOM');
+  assert.equal($('billFileName').value, 'short');
+  assert.equal($('billVatConfirmed').checked, false);
+  assert.equal($('billStatus').textContent, '');
+});
+
 test('bill history has search, type, month and clear filters', () => {
   for (const id of ['billHistorySearch', 'billHistoryType', 'billHistoryMonth', 'billHistoryReset', 'billHistoryCount', 'billHistorySummary', 'billHistoryList']) {
     assert.match(html, new RegExp(`id="${id}"`));

@@ -74,6 +74,16 @@ async function listBillingDocuments(token) {
   return tableRequest(config, "?select=id,document_number,document_type,issue_date,booking_id,customer_name,subtotal,vat_amount,total_amount,status,void_reason,voided_at,customer_file_id,accounting_file_id,snapshot&order=issue_date.desc,created_at.desc&limit=500");
 }
 
+function matchesBillingRetry(record, doc, input) {
+  // JSONB reorders keys; the browser regenerates the local draft timestamp on each attempt.
+  const { id: oldId, ...saved } = record.snapshot || {};
+  const { id: newId, ...current } = input.snapshot || {};
+  return record.document_type === doc.type && record.issue_date === doc.issueDate &&
+    record.booking_id === (input.bookingId ? String(input.bookingId).slice(0, 100) : null) &&
+    Number(record.subtotal) === doc.subtotal && Number(record.vat_amount) === doc.vat &&
+    Number(record.total_amount) === doc.total && require('node:util').isDeepStrictEqual(saved, current);
+}
+
 async function issueBillingDocument(token, input, auth) {
   const config = billingConfig();
   if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ออกบิล"), { status: 403 });
@@ -92,7 +102,7 @@ async function issueBillingDocument(token, input, auth) {
   } catch (error) {
     if (error.status !== 409) throw error;
     [record] = await tableRequest(config, `?document_number=eq.${encodeURIComponent(doc.number)}&select=*`);
-    if (!record || JSON.stringify(record.snapshot) !== JSON.stringify(input.snapshot)) throw error;
+    if (!record || !matchesBillingRetry(record, doc, input)) throw error;
     if (record.status === "issued") return record;
     if (record.status !== "draft") throw error;
   }
@@ -153,4 +163,4 @@ async function voidBillingDocument(token, input, auth) {
   return { document: record, filesTrashed: true };
 }
 
-module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument };
+module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument, matchesBillingRetry };
