@@ -1514,7 +1514,10 @@ function billSwitchTab(tab) {
   var panels = { editor: 'billEditorPanel', settings: 'billSettingsPanel', history: 'billHistoryPanel' };
   Object.keys(panels).forEach(function (key) { $(panels[key]).hidden = key !== tab; $('billTab' + key.charAt(0).toUpperCase() + key.slice(1)).classList.toggle('on', key === tab); });
   $('billStatus').hidden = false;
-  if (tab === 'history') billLoadCentralHistory();
+  if (tab === 'history') {
+    if (!$('billIssueResult').textContent && $('billStatus').textContent.startsWith('เปิด VAT')) $('billStatus').textContent = '';
+    billLoadCentralHistory();
+  }
 }
 function billSyncDocument() {
   $('billTitlePrint').textContent = $('billType').value;
@@ -1688,6 +1691,8 @@ async function billLoadCentralHistory() {
   centralBills = [];
   billRenderHistory();
   $('billCentralList').textContent = 'กำลังโหลดทะเบียนบิล…';
+  $('billHistoryCount').textContent = 'กำลังโหลด…';
+  $('billHistorySummary').textContent = 'กำลังตรวจสอบยอดจากทะเบียนกลาง';
   if (!editToken()) { $('billCentralList').innerHTML = '<div class="billHistoryEmpty">กรุณาปลดล็อกข้อมูลก่อน</div>'; return; }
   try {
     var response = await fetch('/api/billing', { headers: { 'X-Booking-Edit-Token': editToken() }, cache: 'no-store' });
@@ -1696,7 +1701,12 @@ async function billLoadCentralHistory() {
     if (!response.ok) throw new Error(data.error || 'โหลดทะเบียนบิลไม่สำเร็จ');
     centralBills = Array.isArray(data.documents) ? data.documents : [];
     billRenderHistory();
-  } catch (error) { if (request === billHistoryRequest) $('billCentralList').textContent = error.message || 'โหลดทะเบียนบิลไม่สำเร็จ'; }
+  } catch (error) {
+    if (request !== billHistoryRequest) return;
+    $('billHistoryCount').textContent = 'โหลดไม่สำเร็จ';
+    $('billHistorySummary').textContent = 'ยังไม่ทราบยอดทะเบียนกลาง กรุณาเปิดประวัติอีกครั้ง';
+    $('billCentralList').textContent = error.message || 'โหลดทะเบียนบิลไม่สำเร็จ';
+  }
 }
 function billVoidCentral(id, retry) {
   var entry = centralBills.find(function (item) { return String(item.id) === String(id); });
