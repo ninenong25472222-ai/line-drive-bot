@@ -6,6 +6,42 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '../web/dashboard.source.html'), 'utf8');
 
+test('preview renders locally on repeat, restores the form and never posts or reserves a number',async()=>{
+  const fields={}, $=id=>fields[id]||={textContent:'',querySelectorAll:()=>[],removeAttribute(){},classList:{remove(){}},replaceChildren(){}};
+  const revoked=[], labels=[], canvas={}, blob={};
+  const worker={set(){return this},from(){return this},toPdf(){return this},
+    get(key){return key==='canvas'?canvas:{getNumberOfPages:()=>1,output(format){
+      assert.equal(format,'blob');
+      labels.push([$('billCopyLabel').textContent,$('billNumberPrint').textContent]);
+      return blob;
+    }}}};
+  const ctx={$,editToken:()=>true,document:{},requestAnimationFrame:cb=>cb(),
+    billSyncDocument(){$('billNumberPrint').textContent='original'},billCalculate(){},billResizeDescriptions(){},
+    billFitPaperToA4:()=>()=>{},loadHtml2Pdf:()=>()=>worker,
+    URL:{createObjectURL:b=>{assert.equal(b,blob);return 'blob:preview'},revokeObjectURL:u=>revoked.push(u)}};
+  $('billCopyLabel').textContent='customer';
+  $('billPreviewDialog').showModal=function(){this.open=true};
+  vm.runInNewContext(html.slice(html.indexOf('async function billPdfForArchive'),html.indexOf('async function billPost')),ctx);
+  for(let n=0;n<3;n++){
+    await ctx.previewBillPdf();
+    assert.equal($('billPreviewDialog').open,true);
+    assert.equal($('billPreviewLink').href,'blob:preview');
+    assert.equal($('billNumberPrint').textContent,'original');
+    assert.equal($('billCopyLabel').textContent,'customer');
+    $('billPreviewDialog').open=false;
+    ctx.clearBillPreview();
+  }
+  assert.equal(revoked.length,3);
+  assert.equal(labels.length,3);
+  for(const [label,number] of labels){assert.match(label,/ตัวอย่าง/);assert.match(number,/ยังไม่ออกเลข/)}
+  ctx.loadHtml2Pdf=()=>{throw Error('offline')};
+  await ctx.previewBillPdf();
+  assert.equal($('billingModal').inert,false);
+  assert.equal($('billPreview').disabled,false);
+  assert.equal($('billCopyLabel').textContent,'customer');
+  assert.match($('billStatus').textContent,/offline/);
+});
+
 test('history edits load a separate draft and reference the cancelled original only once',()=>{
   const fields={}, $=key=>fields[key]||={value:'',children:[]};
   const row={id:'a',document_number:'TAX-202612-0001',document_type:'tax_invoice',issue_date:'2026-12-13',status:'issued',

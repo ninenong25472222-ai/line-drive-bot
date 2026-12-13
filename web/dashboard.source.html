@@ -371,6 +371,15 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 .billMonthHead button{background:#075985;color:white;border:0;border-radius:9px;padding:10px 14px;font-weight:600}
 .billMonthHead button:disabled{opacity:.65}
 #billExportMessage{font-weight:600;overflow-wrap:anywhere}
+#billPreview{background:#e5f4ff;color:#074e91;border:1px solid #81bcea;font-weight:700}
+#billPreviewDialog{width:min(860px,96vw);max-width:96vw;max-height:94dvh;border:0;border-radius:16px;padding:0;color:#122f4b;background:#eff4f9}
+#billPreviewDialog::backdrop{background:#10263bcc}
+.previewBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;background:white}
+.previewBar div{flex:1 1 180px}
+.previewBar small{display:block;color:#526178}
+#billPreviewPage{overflow:auto;max-height:calc(94dvh - 140px);padding:8px}
+#billPreviewPage canvas{display:block;width:100%;height:auto;margin:auto;box-shadow:0 2px 7px #172b3a24;cursor:zoom-in}
+#billPreviewPage.zoom canvas{width:max(900px,150%);max-width:none;cursor:zoom-out}
 </style>
 </head>
 <body>
@@ -569,6 +578,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
       <button class="btn" id="billPrint" type="button">พิมพ์</button>
       <button class="btn save" id="billDownload" type="button">ดาวน์โหลด PDF</button>
       <label class="muted"><input id="billVatConfirmed" type="checkbox"> ยืนยันสถานะ VAT (เมื่อออกใบกำกับภาษี)<span class="billVatHint">ระบบติ๊กให้เมื่อเลือกใบกำกับภาษี โปรดตรวจว่ากิจการจด VAT จริงก่อนออกเอกสาร</span></label>
+      <button class="btn" id="billPreview" type="button" aria-haspopup="dialog">ดูตัวอย่าง PDF</button>
       <button class="btn save" id="billIssue" type="button">ออกและเก็บบิลใน Drive</button>
     </div>
     <div class="billScroll">
@@ -629,6 +639,14 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
     </section>
   </section>
 </div>
+<dialog id="billPreviewDialog" aria-labelledby="billPreviewTitle">
+  <div class="previewBar">
+    <div><strong id="billPreviewTitle">ตัวอย่าง PDF · A4</strong><small>ยังไม่จองเลขหรือบันทึกใน Drive · แตะหน้าเพื่อขยาย</small></div>
+    <a id="billPreviewLink" class="btn" target="_blank" rel="noopener">เปิด PDF</a>
+    <button type="button" class="btn save" id="billPreviewClose" autofocus>กลับไปแก้ไข</button>
+  </div>
+  <div id="billPreviewPage" tabindex="0"></div>
+</dialog>
 <div class="modalBg" id="billVoidModal" hidden>
   <form class="modal billVoidDialog" id="billVoidForm" aria-labelledby="billVoidTitle">
     <div class="modalHead"><h2 id="billVoidTitle">ยกเลิกเอกสาร</h2><button class="btn" id="billVoidClose" type="button">ปิด</button></div>
@@ -1455,6 +1473,7 @@ async function load(silent) {
 }
 
 function lockDataNow() {
+  if ($('billPreviewDialog') && $('billPreviewDialog').open) $('billPreviewDialog').close();
   $('driveStorage').hidden = true;
   try { sessionStorage.removeItem('rd_edit_token'); } catch (e) {}
   ['editModal', 'rentalStatusModal', 'lifecycleModal', 'bookingPdfModal', 'billingModal', 'monthlySummaryModal', 'syncQueueModal', 'settingsModal', 'carModal'].forEach(function (id) { if ($(id)) $(id).hidden = true; });
@@ -2040,10 +2059,11 @@ async function billDownloadPdf() {
   finally { if (restore) restore(); button.disabled = false; }
 }
 
-async function billPdfForArchive(label) {
+async function billPdfForArchive(label, previewOnly) {
   var paper = $('billPaper'), marker = $('billCopyLabel'), oldLabel = marker.textContent, restore = null;
   marker.textContent = label;
   billSyncDocument(); billResizeDescriptions(); billCalculate();
+  if (previewOnly) $('billNumberPrint').textContent = 'ร่าง · ยังไม่ออกเลข';
   Array.prototype.forEach.call(paper.querySelectorAll('input'), function (input) { input.setAttribute('value', input.value); });
   Array.prototype.forEach.call(paper.querySelectorAll('textarea'), function (textarea) { textarea.textContent = textarea.value; });
   try {
@@ -2054,8 +2074,43 @@ async function billPdfForArchive(label) {
     var worker = makePdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: [] } }).from(paper).toPdf();
     var pdf = await worker.get('pdf');
     if (pdf.getNumberOfPages() !== 1) throw new Error('PDF ต้องมี A4 หนึ่งหน้า');
+    if (previewOnly) return {blob:pdf.output('blob'), canvas:await worker.get('canvas')};
     return pdf.output('datauristring').split(',')[1];
-  } finally { if (restore) restore(); marker.textContent = oldLabel; }
+  } finally {
+    if (restore) restore();
+    marker.textContent = oldLabel;
+    if (previewOnly) billSyncDocument();
+  }
+}
+
+var previewUrl = null;
+function clearBillPreview() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  $('billPreviewLink').removeAttribute('href');
+  $('billPreviewPage').replaceChildren();
+  $('billPreviewPage').classList.remove('zoom');
+}
+async function previewBillPdf() {
+  var modal = $('billingModal'), button = $('billPreview'), dialog = $('billPreviewDialog');
+  if (modal.inert || button.disabled || dialog.open || $('billDownload').disabled) return;
+  button.disabled = modal.inert = true;
+  button.textContent = 'กำลังสร้างตัวอย่าง…';
+  try {
+    var result = await billPdfForArchive('ตัวอย่างเท่านั้น · ไม่ใช่เอกสารจริง', true);
+    if (modal.hidden || !editToken()) return;
+    previewUrl = URL.createObjectURL(result.blob);
+    $('billPreviewLink').href = previewUrl;
+    $('billPreviewPage').replaceChildren(result.canvas);
+    dialog.showModal();
+    $('billPreviewPage').scrollTop = $('billPreviewPage').scrollLeft = 0;
+  } catch (error) {
+    clearBillPreview();
+    $('billStatus').textContent = 'สร้างตัวอย่างไม่สำเร็จ: ' + error.message;
+  } finally {
+    button.disabled = modal.inert = false;
+    button.textContent = 'ดูตัวอย่าง PDF';
+  }
 }
 
 async function billPost(payload) {
@@ -2333,6 +2388,10 @@ $('billCentralList').addEventListener('click', function (e) {
 ['billHistorySearch', 'billHistoryType', 'billHistoryMonth'].forEach(function (id) { $(id).addEventListener('input', billRenderHistory); $(id).addEventListener('change', billRenderHistory); });
 $('billHistoryReset').onclick = function () { $('billHistorySearch').value = ''; $('billHistoryType').value = ''; $('billHistoryMonth').value = ''; billRenderHistory(); };
 $('billDownload').onclick = billDownloadPdf;
+$('billPreview').onclick = previewBillPdf;
+$('billPreviewClose').onclick = function () { $('billPreviewDialog').close(); };
+$('billPreviewDialog').onclose = function () { clearBillPreview(); if (!$('billingModal').hidden) $('billPreview').focus(); };
+$('billPreviewPage').onclick = function () { this.classList.toggle('zoom'); };
 $('billIssue').onclick = billIssueToDrive;
 $('billPrint').onclick = function () { if (!billReadyToPrint()) return; billSyncDocument(); billCalculate(); var restore = billFitPaperToA4($('billPaper')); window.addEventListener('afterprint', function () { restore(); }, { once: true }); window.print(); };
 document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastLoad > 300000) load(true); });
