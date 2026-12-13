@@ -336,6 +336,10 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 #billPaper .billStatic{font-weight:500}
 #billPaper .billTop{padding-bottom:12px;align-items:start}
 #billPaper .billCompanyHeader{gap:12px}
+#billPaper .billLogoBox{width:84px;height:84px;flex:0 0 84px;grid-template:100% / 100%}
+@media screen and (max-width:700px){
+  #billPaper:not(.billPdfExporting) .billLogoBox{width:64px;height:64px;flex-basis:64px}
+}
 #billPaper .billCompanyInfo{row-gap:3px}
 #billPaper .billRight{display:grid;justify-items:end;grid-template-columns:minmax(0,1fr);gap:3px}
 #billPaper .billRight h3{margin:0;font-size:18px;line-height:1.45}
