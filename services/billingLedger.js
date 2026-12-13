@@ -68,6 +68,18 @@ function validateDocument(input) {
   return { number, issueDate, type, customerName, subtotal, vat, total, customerPdf, accountingPdf };
 }
 
+async function monthlyAccountingPdf(token, month, auth) {
+  const config = billingConfig();
+  if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ส่งออกบิล"), { status: 403 });
+  const { mergeMonth } = require("./monthlyAccounting");
+  const drive = google.drive({ version: "v3", auth });
+  return mergeMonth(month, path => tableRequest(config, path), async fileId => {
+    const result = await drive.files.get({ fileId, alt: "media", supportsAllDrives: true },
+      { responseType: "arraybuffer", timeout: 20000 });
+    return result.data;
+  });
+}
+
 async function listBillingDocuments(token) {
   const config = billingConfig();
   if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ดูทะเบียนบิล"), { status: 403 });
@@ -163,4 +175,4 @@ async function voidBillingDocument(token, input, auth) {
   return { document: record, filesTrashed: true };
 }
 
-module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument, matchesBillingRetry };
+module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument, matchesBillingRetry, monthlyAccountingPdf };

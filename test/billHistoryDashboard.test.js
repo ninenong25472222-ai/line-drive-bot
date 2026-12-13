@@ -18,7 +18,7 @@ test('type changes sync generated numbers, preserve custom fields and clear old 
   $('billNumber').value = $('billFileName').value = ctx.billAutoNumber = 'INV-001';
   $('billType').value = 'ใบเสร็จรับเงิน / ใบกำกับภาษี';
   ctx.billTypeChanged();
-  assert.match($('billNumber').value, /^TAX-20261212-[A-Z0-9]{7}$/);
+  assert.equal($('billNumber').value, '');
   assert.equal($('billFileName').value, $('billNumber').value);
   assert.equal($('billVatConfirmed').checked, true);
   $('billNumber').value = 'CUSTOM';
@@ -29,6 +29,26 @@ test('type changes sync generated numbers, preserve custom fields and clear old 
   assert.equal($('billFileName').value, 'short');
   assert.equal($('billVatConfirmed').checked, false);
   assert.equal($('billStatus').textContent, '');
+});
+
+test('tax references are visible, complete and required for print, download and archive', () => {
+  const fields = {};
+  const $ = key => fields[key] ||= { value: '', focus() {} };
+  const ctx = { $, BILL_DOCUMENT_TYPES: { tax_invoice: 'tax' }, billThaiDate: x => x };
+  vm.runInNewContext(html.slice(html.indexOf('function billSyncDocument()'), html.indexOf('function billTypeChanged()')), ctx);
+  $('billType').value = 'tax';
+  ctx.billSyncDocument();
+  assert.equal(ctx.billReadyToPrint(), false);
+  $('billNumber').value = 'TAX-' + '9'.repeat(36);
+  $('billBook').value = '001';
+  ctx.billSyncDocument();
+  assert.equal(ctx.billReadyToPrint(), true);
+  assert.equal($('billNumberPrint').textContent, $('billNumber').value);
+  assert.equal($('billBookPrint').textContent, 'เล่มที่ 001');
+  $('billType').value = 'quote';
+  ctx.billSyncDocument();
+  assert.ok($('billBookPrint').hidden);
+  assert.equal(html.split('if (!billReadyToPrint()) return;').length - 1, 3);
 });
 
 test('bill history has search, type, month and clear filters', () => {

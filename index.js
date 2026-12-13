@@ -1417,6 +1417,18 @@ app.get("/admin/drive-storage", async (req, res) => {
     }
 });
 
+app.get("/admin/billing/accounting", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+        const { result, count } = await require("./services/billingLedger").monthlyAccountingPdf(
+            cleanText(req.get("x-booking-edit-token") || ""), req.query.month, auth);
+        res.set("X-Bill-Count", String(count));
+        return res.attachment("accounting-" + req.query.month + ".pdf").send(result);
+    } catch (error) {
+        return res.status(error.status || 502).json({ error: error.status ? error.message : "รวมไฟล์บัญชีไม่สำเร็จ" });
+    }
+});
+
 app.get("/admin/billing", async (req, res) => {
     try {
         return res.json({ documents: await listBillingDocuments(cleanText(req.get("x-booking-edit-token") || "")) });
