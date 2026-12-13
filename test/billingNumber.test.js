@@ -52,7 +52,7 @@ test('dashboard uses one number for both copies and retries lost success respons
   $('billDate').value=doc.date;
   $('billClientName').value='Test';
   $('billVat').checked=$('billVatConfirmed').checked=true;
-  const ctx={$,TextEncoder,crypto:crypto.webcrypto,billIssued:false,billBookingId:null,BILL_DOCUMENT_TYPES:{tax_invoice:doc.type},
+  const ctx={$,TextEncoder,crypto:crypto.webcrypto,billCorrection:null,billCheckCorrection(){},billSetCorrection(){},billIssued:false,billBookingId:null,BILL_DOCUMENT_TYPES:{tax_invoice:doc.type},
     editToken:()=>true,billCalculate(){},loadHtml2Pdf(){},billSwitchTab(){},billSyncDocument(){},billDriveLink:()=>'',billSnapshot:()=>({...doc.snapshot}),
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     billPdfForArchive(){copies.push($('billNumber').value);return 'pdf';},
@@ -70,4 +70,17 @@ test('dashboard uses one number for both copies and retries lost success respons
   assert.equal(ctx.billIssued,true);
   assert.deepEqual(copies,['TAX-202612-0001','TAX-202612-0001']);
   assert.equal(storage.size,0);
+});
+test('replacement requires a cancelled original of the same type and keeps its number',async()=>{
+  const db=registry(), source=await reserveNumber(input(types[2]),db);
+  const replacement=input(types[2]);
+  replacement.snapshot.replaces=source.id;
+  source.status='issued';
+  await assert.rejects(reserveNumber(replacement,db),{status:409});
+  source.status='void';
+  const wrong=input();
+  wrong.snapshot.replaces=source.id;
+  await assert.rejects(reserveNumber(wrong,db),{status:409});
+  assert.equal((await reserveNumber(replacement,db)).document_number,'TAX-202612-0002');
+  assert.equal(source.document_number,'TAX-202612-0001');
 });

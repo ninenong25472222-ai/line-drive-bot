@@ -550,6 +550,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
     <div class="modalHead billingHead"><div><h2 id="billingTitle">ออกบิล / ใบกำกับภาษี</h2><div class="muted">สร้างเอกสารจากรายการจอง หรือกรอกเอง แล้วดาวน์โหลด PDF พร้อมชื่อไฟล์สั้นสำหรับ LINE OA</div></div><button class="btn" id="billingClose" type="button">ปิด</button></div>
     <nav class="billingTabs" aria-label="เมนูออกบิล"><button class="btn on" id="billTabEditor" type="button">แก้ไขบิล</button><button class="btn" id="billTabSettings" type="button">ตั้งค่าบริษัท</button><button class="btn" id="billTabHistory" type="button">ประวัติ</button></nav>
     <div id="billEditorPanel">
+      <div id="billEditNotice" role="status" hidden style="background:#fff4df;color:#673800;padding:12px;border-radius:10px;margin:8px 0"></div>
     <div class="billingTools">
       <label>ประเภทเอกสาร<select class="ctl" id="billType"><option value="ใบแจ้งหนี้">ใบแจ้งหนี้ (Invoice)</option><option value="ใบเสนอราคา">ใบเสนอราคา</option><option value="ใบเสร็จรับเงิน / ใบกำกับภาษี">ใบเสร็จรับเงิน / ใบกำกับภาษี</option></select></label>
       <label><span id="billNumberField">เลขที่เอกสาร</span><input class="ctl" id="billNumber" readonly placeholder="รันเลขเมื่อออกบิล"><small>รันเลขอัตโนมัติเมื่อออกบิล</small></label>
@@ -1644,7 +1645,23 @@ function billClearNumber() {
   $('billIssueResult').innerHTML = '';
   billIssued = false;
 }
+var billCorrection = null;
+function billSetCorrection(source) {
+  billCorrection = source;
+  $('billEditNotice').hidden = !source;
+  $('billEditNotice').textContent = source ? 'ร่างแก้ไขจาก ' + source.number + ' · ไม่ทับต้นฉบับ · ออกเลขใหม่เมื่อบันทึกใน Drive หลังยกเลิกใบเดิม' : '';
+}
+function billCheckCorrection() {
+  if (!billCorrection) return;
+  var source = centralBills.find(function (row) { return row.id === billCorrection.id && row.document_number === billCorrection.number; });
+  if (!source) throw new Error('กรุณาเปิดประวัติเพื่อตรวจสถานะใบเดิมก่อนออกใบแทน');
+  if (source.status !== 'void') throw new Error('กรุณายกเลิก ' + source.document_number + ' ในประวัติก่อน แล้วกลับแท็บแก้ไขบิลเพื่อออกใบแทน');
+  if ($('billType').value !== BILL_DOCUMENT_TYPES[source.document_type]) throw new Error('กรุณาเลือกประเภทเดียวกับบิลเดิม');
+  if (source.document_type === 'tax_invoice' && !$('billNote').value.includes(source.document_number))
+    $('billNote').value += '\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ ' + source.document_number + ' ลงวันที่ ' + billThaiDate(source.issue_date);
+}
 function billReset() {
+  billSetCorrection(null);
   $('billBook').value = '';
   billSetProfileFields();
   $('billType').value = 'ใบแจ้งหนี้'; $('billDate').value = todayISO(); billClearNumber(); $('billFileName').value = '';
@@ -1681,11 +1698,15 @@ function billSeriesHint() {
   var prefix = $('billType').value === BILL_DOCUMENT_TYPES.tax_invoice ? 'TAX' : $('billType').value === BILL_DOCUMENT_TYPES.quote ? 'QT' : 'INV';
   return prefix + '-' + ($('billDate').value.slice(0,7).replace('-','') || 'YYYYMM') + '-####';
 }
-function billCreateFromCentral(id, type) {
+function billCreateFromCentral(id, type, editing) {
   var source = centralBills.find(function (entry) { return String(entry.id) === String(id); });
   if (!source || !['issued', 'void'].includes(source.status) || !source.snapshot || !BILL_DOCUMENT_TYPES[type]) return;
   var saved = source.snapshot;
   billReset();
+  if (editing) {
+    billSetCorrection({id:source.id, number:source.document_number});
+    $('billBook').value = saved.book || '';
+  }
   billBookingId = source.booking_id || null;
   $('billIssueResult').innerHTML = '';
   $('billType').value = BILL_DOCUMENT_TYPES[type];
@@ -1698,8 +1719,11 @@ function billCreateFromCentral(id, type) {
   $('billWht').checked = !!saved.wht;
   $('billVatConfirmed').checked = type === 'tax_invoice';
   $('billNote').value = saved.note || '';
-  if (source.status === 'void' && source.document_type === 'tax_invoice' && type === 'tax_invoice')
-    $('billNote').value += '\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ ' + source.document_number;
+  if (editing) $('billDate').value = source.issue_date;
+  if (source.document_type === 'tax_invoice' && type === 'tax_invoice' && (editing || source.status === 'void')) {
+    $('billNote').value = $('billNote').value.replace(/\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ [^\n]+/g, '');
+    if (source.status === 'void') $('billNote').value += '\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ ' + source.document_number + ' ลงวันที่ ' + billThaiDate(source.issue_date);
+  }
   billApplyProfile(Object.assign({}, billProfile, saved.profile || {}));
   $('billItems').innerHTML = '';
   (Array.isArray(saved.items) ? saved.items : []).forEach(billAddItem);
@@ -1788,6 +1812,8 @@ function billRenderHistory() {
     var rows = documents.map(function (entry) {
       var label = { quote: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', tax_invoice: 'ใบกำกับภาษี', receipt: 'ใบเสร็จ' }[entry.document_type] || entry.document_type;
       var links = billDriveLink(entry.customer_file_id, 'ไฟล์ลูกค้า') + billDriveLink(entry.accounting_file_id, 'ไฟล์บัญชี');
+      if (entry.snapshot && BILL_DOCUMENT_TYPES[entry.document_type] && ['issued','void'].includes(entry.status))
+        links += '<button type="button" class="btn" data-bill-edit="' + esc(entry.id) + '" data-bill-type="' + esc(entry.document_type) + '">แก้ไขบิล</button>';
       var action = entry.status === 'issued' ? '<button type="button" class="billVoidButton" data-bill-void="' + esc(entry.id) + '">ยกเลิกเอกสาร' + (entry.document_type === 'tax_invoice' ? ' · เก็บต้นฉบับ' : ' · ย้ายไฟล์เข้าถังขยะ') + '</button>' : entry.status === 'void' && entry.document_type !== 'tax_invoice' ? '<button type="button" class="billVoidButton" data-bill-retry="' + esc(entry.id) + '">ตรวจ/ย้ายไฟล์เข้าถังขยะอีกครั้ง</button>' : '';
       var note = entry.status === 'void' ? '<span class="billVoidNote">ยกเลิก: ' + esc(entry.void_reason || '-') + (entry.document_type === 'tax_invoice' ? ' · เก็บไฟล์ต้นฉบับเป็นหลักฐาน' : ' · ไฟล์ที่ย้ายสำเร็จจะอยู่ในถังขยะ Drive') + '</span>' : '';
       return '<div class="billHistoryDocument"><strong>' + esc(label) + ' · ' + esc(entry.document_number || '-') + '</strong><small>' + esc(entry.issue_date || '-') + ' · ' + esc(entry.status === 'issued' ? 'ออกแล้ว' : entry.status === 'void' ? 'ยกเลิก' : 'รอจัดเก็บ') + ' · ' + billMoney(entry.total_amount) + ' ฿</small><div class="billCentralLinks">' + (links || '<span class="muted">ยังไม่มีไฟล์ที่บันทึกสำเร็จ</span>') + '</div>' + note + action + '</div>';
@@ -1870,6 +1896,7 @@ async function billSubmitVoid(event) {
 }
 function billSaveHistory() {
   var entry = billSnapshot(); entry.bookingId = billBookingId;
+  entry.correction = billCorrection;
   entry.book = $('billType').value === BILL_DOCUMENT_TYPES.tax_invoice ? $('billBook').value.trim() : '';
   var updated = [entry].concat(billHistory).slice(0, 50);
   try { localStorage.setItem('rental_bill_history_v1', JSON.stringify(updated)); }
@@ -1880,6 +1907,7 @@ function billSaveHistory() {
 function billLoadHistory(id) {
   var entry = billHistory.find(function (item) { return String(item.id) === String(id); }); if (!entry) return;
   billClearNumber();
+  billSetCorrection(entry.correction || null);
   $('billBook').value = entry.book || '';
   billBookingId = entry.bookingId || null; $('billIssueResult').innerHTML = '';
   $('billDate').value = entry.date || todayISO(); $('billType').value = entry.type === 'ใบแจ้งหนี้ / ใบกำกับภาษี' ? 'ใบแจ้งหนี้' : (entry.type || 'ใบแจ้งหนี้'); $('billFileName').value = entry.fileName !== entry.number ? entry.fileName || '' : '';
@@ -2022,8 +2050,10 @@ async function billIssueToDrive() {
   $('billingModal').inert = true;
   $('billStatus').textContent = 'กำลังจองเลขจากทะเบียนกลาง…';
   try {
+    billCheckCorrection();
     await loadHtml2Pdf();
     var snapshot = billSnapshot();
+    if (billCorrection) snapshot.replaces = billCorrection.id;
     if (snapshot.type === BILL_DOCUMENT_TYPES.tax_invoice && $('billBook').value.trim()) snapshot.book = $('billBook').value.trim();
     delete snapshot.id;
     snapshot.number = '';
@@ -2051,6 +2081,7 @@ async function billIssueToDrive() {
     }
     if (!data.document || data.document.status !== 'issued' || !data.document.customer_file_id || !data.document.accounting_file_id) throw new Error('ระบบยังไม่ยืนยันว่าเก็บไฟล์ครบทั้งสองฉบับ กรุณาตรวจทะเบียนก่อนออกซ้ำ');
     billIssued = true;
+    billSetCorrection(null);
     sessionStorage.removeItem(key);
     $('billFileName').value = snapshot.fileName;
     $('billStatus').textContent = 'ออกบิล ' + data.document.document_number + ' และเก็บไฟล์ลูกค้า/บัญชีใน Drive เรียบร้อยแล้ว';
@@ -2251,6 +2282,8 @@ $('billCentralList').addEventListener('click', function (e) {
   if (exportButton) { billExportMonth(exportButton.dataset.exportMonth, exportButton); return; }
   var voidButton = e.target.closest('[data-bill-void], [data-bill-retry]');
   if (voidButton) { billVoidCentral(voidButton.dataset.billVoid || voidButton.dataset.billRetry, !!voidButton.dataset.billRetry); return; }
+  var edit = e.target.closest('[data-bill-edit]');
+  if (edit) { billCreateFromCentral(edit.dataset.billEdit, edit.dataset.billType, true); return; }
   var create = e.target.closest('[data-bill-source]');
   if (create) { billCreateFromCentral(create.dataset.billSource, create.dataset.billType); return; }
   var toggle = e.target.closest('[data-bill-toggle]');

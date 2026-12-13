@@ -6,6 +6,26 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '../web/dashboard.source.html'), 'utf8');
 
+test('history edits load a separate draft and reference the cancelled original only once',()=>{
+  const fields={}, $=key=>fields[key]||={value:'',children:[]};
+  const row={id:'a',document_number:'TAX-202612-0001',document_type:'tax_invoice',issue_date:'2026-12-13',status:'issued',
+    snapshot:{clientName:'Test',book:'003',note:'note',items:[{qty:3,price:800}]}};
+  const ctx={$,centralBills:[row],billReset(){},billClearNumber(){},todayISO:()=> '2027-01-01',billApplyProfile(){},billProfile:{},
+    billSwitchTab(){},billCalculate(){},billSyncDocument(){},billThaiDate:x=>x,billAddItem:item=>$('billItems').children.push(item)};
+  vm.runInNewContext(html.slice(html.indexOf('var billCorrection ='),html.indexOf('function billReset()')),ctx);
+  vm.runInNewContext(html.slice(html.indexOf('var BILL_DOCUMENT_TYPES ='),html.indexOf('var billExportBusy')),ctx);
+  ctx.billCreateFromCentral('a','tax_invoice',true);
+  assert.equal($('billClientName').value,'Test');
+  assert.equal($('billBook').value,'003');
+  assert.equal($('billDate').value,row.issue_date);
+  assert.equal($('billItems').children[0].price,800);
+  assert.throws(()=>ctx.billCheckCorrection(),/ยกเลิก/);
+  row.status='void';
+  ctx.billCheckCorrection();ctx.billCheckCorrection();
+  assert.equal($('billNote').value.split(row.document_number).length,2);
+  assert.equal(row.snapshot.note,'note');
+});
+
 test('type changes sync generated numbers, preserve custom fields and clear old VAT notices', () => {
   const fields = {};
   const $ = name => fields[name] ||= {};
@@ -71,7 +91,8 @@ test('central history supports expanding a compact row and reusing an issued doc
   assert.match(html, /class="billFlowRow"/);
   assert.match(html, /data-bill-toggle/);
   assert.match(html, /data-bill-source/);
-  assert.match(html, /function billCreateFromCentral\(id, type\)/);
+  assert.match(html, /function billCreateFromCentral\(id, type, editing\)/);
+  assert.match(html, /data-bill-edit=/);
   assert.match(html, /!\['issued', 'void'\]\.includes\(source\.status\)/);
   assert.match(html, /id="billNumber" readonly/);
   assert.doesNotMatch(html, /billSuggestedNumber/);

@@ -107,6 +107,13 @@ async function reserveNumber(input, request) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id) ||
       input.snapshot.date !== doc.issueDate || input.snapshot.type !== input.type)
     throw Object.assign(new Error('ข้อมูลคำขอไม่ถูกต้อง'), {status:400});
+  if (input.snapshot.replaces) {
+    const original = input.snapshot.replaces;
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(original)) throw conflict('เลขอ้างอิงไม่ถูกต้อง');
+    const [source] = await request('?id=eq.' + original + '&select=status,document_type');
+    if (source?.status !== 'void' || source.document_type !== doc.type)
+      throw conflict('กรุณาตรวจประเภทและยกเลิกใบเดิมก่อนออกใบแทน');
+  }
   const snapshotFor = number => ({...input.snapshot, number, fileName:input.snapshot.fileName || number});
   // The unique document_number and primary key arbitrate races across instances.
   // Never filter by status: a void or unfinished record still owns its number.
