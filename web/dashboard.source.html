@@ -617,6 +617,10 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
       <p>รวมเฉพาะสำเนาบัญชีของใบกำกับภาษีที่ออกแล้วทั้งเดือนตามวันที่ออกบิล ไม่จำกัดตามคำค้นหรือประเภทที่กรอง</p>
       <div id="billExportMessage" role="status"></div>
       <div class="billHistoryList" id="billCentralList"><div class="billHistoryEmpty">กำลังโหลดทะเบียนบิล…</div></div>
+      <details id="billTrialHistory" hidden>
+        <summary class="billHistoryGroup" style="cursor:pointer">ประวัติทดลอง · ไม่รวมยอดจริง (<span id="billTrialCount"></span>)</summary>
+        <div class="billHistoryList" id="billTrialList"></div>
+      </details>
       <h4 class="billHistoryGroup">ประวัติเฉพาะเครื่องนี้</h4><div class="billHistoryList" id="billHistoryList"></div>
     </section>
   </section>
@@ -1646,6 +1650,10 @@ function billClearNumber() {
   billIssued = false;
 }
 var billCorrection = null;
+var trialBills = [];
+function billIsTrial(entry) {
+  return entry.document_type === 'tax_invoice' && /^TEST-TAX-/.test(entry.document_number);
+}
 function billSetCorrection(source) {
   billCorrection = source;
   $('billEditNotice').hidden = !source;
@@ -1699,8 +1707,10 @@ function billSeriesHint() {
   return prefix + '-' + ($('billDate').value.slice(0,7).replace('-','') || 'YYYYMM') + '-####';
 }
 function billCreateFromCentral(id, type, editing) {
-  var source = centralBills.find(function (entry) { return String(entry.id) === String(id); });
+  var source = centralBills.concat(trialBills).find(function (entry) { return String(entry.id) === String(id); });
   if (!source || !['issued', 'void'].includes(source.status) || !source.snapshot || !BILL_DOCUMENT_TYPES[type]) return;
+  var trial = billIsTrial(source);
+  if (trial) editing = false;
   var saved = source.snapshot;
   billReset();
   if (editing) {
@@ -1720,7 +1730,10 @@ function billCreateFromCentral(id, type, editing) {
   $('billVatConfirmed').checked = type === 'tax_invoice';
   $('billNote').value = saved.note || '';
   if (editing) $('billDate').value = source.issue_date;
-  if (source.document_type === 'tax_invoice' && type === 'tax_invoice' && (editing || source.status === 'void')) {
+  if (trial) {
+    $('billNote').value = $('billNote').value.replace(/^[ \t]*ออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ [^\r\n]*(?:\r?\n[ \t]*[ก-๙]+ [0-9]{4})?/gm, '').trim();
+    $('billBook').value = saved.book || '';
+  } else if (source.document_type === 'tax_invoice' && type === 'tax_invoice' && (editing || source.status === 'void')) {
     $('billNote').value = $('billNote').value.replace(/\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ [^\n]+/g, '');
     if (source.status === 'void') $('billNote').value += '\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ ' + source.document_number + ' ลงวันที่ ' + billThaiDate(source.issue_date);
   }
@@ -1729,6 +1742,10 @@ function billCreateFromCentral(id, type, editing) {
   (Array.isArray(saved.items) ? saved.items : []).forEach(billAddItem);
   if (!$('billItems').children.length) billAddItem();
   billSwitchTab('editor'); billSyncDocument(); billCalculate();
+  if (trial) {
+    $('billStatus').textContent = 'ร่างบิลใหม่จากข้อมูลทดลอง · ตรวจข้อมูลก่อนออกเลขจริง · ไม่ใช่ใบแทน';
+    return;
+  }
   $('billStatus').textContent = 'คัดลอกข้อมูลจาก ' + source.document_number + ' แล้ว · ตรวจเลขที่ใหม่ วันที่ ยอดเงิน และข้อมูลลูกค้าก่อนออกเอกสาร' + (type === 'tax_invoice' ? ' · ระบบติ๊ก VAT ให้อัตโนมัติ โปรดตรวจสถานะจด VAT จริงก่อนบันทึก' : '');
 }
 var billExportBusy = false;
@@ -1769,6 +1786,15 @@ async function billExportMonth(key, button) {
   }
 }
 function billRenderHistory() {
+  $('billTrialHistory').hidden = !trialBills.length;
+  $('billTrialCount').textContent = trialBills.length;
+  $('billTrialList').innerHTML = trialBills.map(function (entry) {
+    return '<div class="billHistoryDocument"><strong>ทดลอง · ' + esc(entry.document_number.slice(5)) + '</strong><small>' +
+      esc(entry.customer_name) + ' · ' + esc(entry.issue_date) + ' · ' + billMoney(entry.total_amount) + ' ฿</small>' +
+      '<small>' + esc(entry.void_reason || '') + '</small><div class="billCentralLinks">' +
+      billDriveLink(entry.customer_file_id,'ลูกค้า (เดิม)') + billDriveLink(entry.accounting_file_id,'บัญชี (เดิม)') +
+      '<button type="button" class="btn" data-trial-copy="' + esc(entry.id) + '">ใช้ข้อมูลสร้างบิลใหม่</button></div></div>';
+  }).join('');
   var query = $('billHistorySearch').value.trim().toLocaleLowerCase();
   var type = $('billHistoryType').value, month = $('billHistoryMonth').value;
   var entries = billHistory.filter(function (entry) {
@@ -1837,6 +1863,7 @@ var billHistoryRequest = 0;
 async function billLoadCentralHistory() {
   var request = ++billHistoryRequest, token = editToken();
   centralBills = [];
+  trialBills = [];
   billRenderHistory();
   $('billCentralList').textContent = 'กำลังโหลดทะเบียนบิล…';
   $('billHistoryCount').textContent = 'กำลังโหลด…';
@@ -1847,7 +1874,9 @@ async function billLoadCentralHistory() {
     var data = await response.json();
     if (request !== billHistoryRequest || token !== editToken()) return;
     if (!response.ok) throw new Error(data.error || 'โหลดทะเบียนบิลไม่สำเร็จ');
-    centralBills = Array.isArray(data.documents) ? data.documents : [];
+    var documents = Array.isArray(data.documents) ? data.documents : [];
+    trialBills = documents.filter(billIsTrial);
+    centralBills = documents.filter(function (entry) { return !billIsTrial(entry); });
     billRenderHistory();
   } catch (error) {
     if (request !== billHistoryRequest) return;
@@ -2277,6 +2306,10 @@ $('billLogoInput').addEventListener('change', function (event) { billReadImage(e
 $('billSignatureInput').addEventListener('change', function (event) { billReadImage(event, 'signature'); });
 $('billSaveHistory').onclick = billSaveHistory;
 $('billHistoryList').addEventListener('click', function (e) { var button = e.target.closest('[data-bill-history]'); if (button) billLoadHistory(button.dataset.billHistory); });
+$('billTrialList').addEventListener('click', function (e) {
+  var copy = e.target.closest('[data-trial-copy]');
+  if (copy) billCreateFromCentral(copy.dataset.trialCopy, 'tax_invoice', false);
+});
 $('billCentralList').addEventListener('click', function (e) {
   var exportButton = e.target.closest('[data-export-month]');
   if (exportButton) { billExportMonth(exportButton.dataset.exportMonth, exportButton); return; }

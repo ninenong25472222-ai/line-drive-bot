@@ -47,7 +47,10 @@ test('a customer appearing in two months gets two headings and separate export b
     issue_date,customer_name:'example',document_type:'tax_invoice',status:'issued',document_number:issue_date
   }));
   require('node:vm').runInNewContext(html.slice(html.indexOf('function billCustomerKey'),html.indexOf('var billHistoryRequest')) + '\nbillRenderHistory();',
-    { $, centralBills, billHistory:[], esc:String, billMoney:String, billDriveLink:()=>'' });
+    { $, centralBills, trialBills:[{id:'trial',document_number:'TEST-TAX-202612-0003',total_amount:2568}], billHistory:[], esc:String, billMoney:String, billDriveLink:()=>'' });
+  assert.match($('billTrialList').innerHTML,/data-trial-copy="trial"/);
+  assert.doesNotMatch($('billHistorySummary').textContent,/2568/);
+  assert.doesNotMatch($('billCentralList').innerHTML,/TAX-202612-0003/);
   const list = $('billCentralList').innerHTML;
   assert.deepEqual([...list.matchAll(/data-export-month="([^"]+)"/g)].map(m=>m[1]),['2027-01','2026-12']);
   assert.equal(list.match(/class="billFlowRow"/g).length,2);

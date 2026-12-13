@@ -32,6 +32,14 @@ test('monthly counters are independent, ignore legacy formats, never recycle voi
     assert.equal((await reserveNumber(input(types[i],'2027-01-01'),db)).document_number,prefix+'-202701-0001');
   }
 });
+test('archived trial numbers stay separate and cannot become replacement sources',async()=>{
+  const rows=[1,2,3].map(n=>({id:crypto.randomUUID(),document_number:'TEST-TAX-202612-000'+n,status:'void',document_type:'tax_invoice'}));
+  const db=registry(rows), correction=input(types[2]);
+  correction.snapshot.replaces=rows[2].id;
+  await assert.rejects(reserveNumber(correction,db),{status:409});
+  assert.equal((await reserveNumber(input(types[2]),db)).document_number,'TAX-202612-0001');
+  assert.equal((await reserveNumber(input(types[2]),db)).document_number,'TAX-202612-0002');
+});
 test('concurrent requests, retries and mismatched input',async()=>{
   const rows=[], db=registry(rows), doc=input();
   await Promise.all([doc,doc,...Array.from({length:9},()=>input())].map(x=>reserveNumber(x,db)));

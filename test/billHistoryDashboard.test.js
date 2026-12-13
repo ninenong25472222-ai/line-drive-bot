@@ -24,6 +24,17 @@ test('history edits load a separate draft and reference the cancelled original o
   ctx.billCheckCorrection();ctx.billCheckCorrection();
   assert.equal($('billNote').value.split(row.document_number).length,2);
   assert.equal(row.snapshot.note,'note');
+  const trial={...row,id:'b',document_number:'TEST-TAX-202612-0003',snapshot:{...row.snapshot,
+    note:'ค่าเช่า\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ TAX-202612-0002 ลงวันที่ 13\nธันวาคม 2569'}};
+  ctx.trialBills=[trial];
+  ctx.billReset=()=>ctx.billSetCorrection(null);
+  ctx.billCreateFromCentral('b','tax_invoice',false);
+  assert.equal(ctx.billCorrection,null);
+  assert.equal($('billNote').value,'ค่าเช่า');
+  assert.equal($('billDate').value,'2027-01-01');
+  assert.equal(ctx.billIsTrial(row),false);
+  assert.equal(ctx.billIsTrial(trial),true);
+  assert.match(trial.snapshot.note,/0002/);
 });
 
 test('type changes sync generated numbers, preserve custom fields and clear old VAT notices', () => {

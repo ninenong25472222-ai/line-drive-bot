@@ -110,8 +110,8 @@ async function reserveNumber(input, request) {
   if (input.snapshot.replaces) {
     const original = input.snapshot.replaces;
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(original)) throw conflict('เลขอ้างอิงไม่ถูกต้อง');
-    const [source] = await request('?id=eq.' + original + '&select=status,document_type');
-    if (source?.status !== 'void' || source.document_type !== doc.type)
+    const [source] = await request('?id=eq.' + original + '&select=status,document_type,document_number');
+    if (source?.status !== 'void' || source.document_type !== doc.type || source.document_number.startsWith('TEST-'))
       throw conflict('กรุณาตรวจประเภทและยกเลิกใบเดิมก่อนออกใบแทน');
   }
   const snapshotFor = number => ({...input.snapshot, number, fileName:input.snapshot.fileName || number});
@@ -157,8 +157,11 @@ async function issueBillingDocument(token, input, auth) {
     throw conflict('เลขหรือข้อมูลไม่ตรงกับบิลที่จองไว้');
   if (record.status === 'issued') return record;
   if (record.status !== 'draft') throw conflict('เลขนี้ถูกยกเลิกแล้ว');
-  const customerFolderId = await ensureArchiveFolder(drive, root, doc.number, doc.issueDate, "ลูกค้า");
-  const accountingFolderId = await ensureArchiveFolder(drive, root, doc.number, doc.issueDate, "บัญชี");
+  // The old test PDFs can still have the same printed number. Only reuse files
+  // from the same reservation, never from a previous register.
+  const folderKey = doc.type === 'tax_invoice' ? doc.number + '-' + record.id : doc.number;
+  const customerFolderId = await ensureArchiveFolder(drive, root, folderKey, doc.issueDate, "ลูกค้า");
+  const accountingFolderId = await ensureArchiveFolder(drive, root, folderKey, doc.issueDate, "บัญชี");
   async function upload(suffix, folderId, buffer) {
     const name = `${doc.number}-${suffix}.pdf`;
     const existing = await drive.files.list({
