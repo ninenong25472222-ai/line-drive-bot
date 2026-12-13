@@ -45,7 +45,7 @@ function decodePdf(value) {
   return buffer;
 }
 
-function validateDocument(input) {
+function validateDocument(input, reservation = false) {
   const number = String(input.number || "").trim();
   const issueDate = String(input.date || "").trim();
   try { archivePath(number, issueDate, "ลูกค้า"); }
@@ -62,8 +62,8 @@ function validateDocument(input) {
   const subtotal = Number(input.subtotal), vat = Number(input.vatAmount), total = Number(input.total);
   if (![subtotal, vat, total].every(n => Number.isFinite(n) && n >= 0 && n <= 100_000_000))
     throw Object.assign(new Error("ยอดเงินไม่ถูกต้อง"), { status: 400 });
-  const customerPdf = decodePdf(input.customerPdf);
-  const accountingPdf = decodePdf(input.accountingPdf);
+  const customerPdf = reservation ? null : decodePdf(input.customerPdf);
+  const accountingPdf = reservation ? null : decodePdf(input.accountingPdf);
   if (JSON.stringify(input.snapshot).length > 300_000) throw Object.assign(new Error("ข้อมูลบิลใหญ่เกินกำหนด"), { status: 400 });
   return { number, issueDate, type, customerName, subtotal, vat, total, customerPdf, accountingPdf };
 }
@@ -96,28 +96,60 @@ function matchesBillingRetry(record, doc, input) {
     Number(record.total_amount) === doc.total && require('node:util').isDeepStrictEqual(saved, current);
 }
 
+function conflict(message) {
+  return Object.assign(new Error(message), {status:409});
+}
+
+async function reserveNumber(input, request) {
+  const doc = validateDocument({...input, number:'PENDING'}, true);
+  const prefix = {invoice:'INV', quote:'QT', tax_invoice:'TAX'}[doc.type] + '-' + doc.issueDate.slice(0,7).replace('-','') + '-';
+  const id = input.requestId;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id) ||
+      input.snapshot.date !== doc.issueDate || input.snapshot.type !== input.type)
+    throw Object.assign(new Error('ข้อมูลคำขอไม่ถูกต้อง'), {status:400});
+  const snapshotFor = number => ({...input.snapshot, number, fileName:input.snapshot.fileName || number});
+  // The unique document_number and primary key arbitrate races across instances.
+  // Never filter by status: a void or unfinished record still owns its number.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const [prior] = await request('?id=eq.' + id + '&select=*');
+    if (prior) {
+      if (!['draft','issued'].includes(prior.status) || !prior.document_number.startsWith(prefix) ||
+          !matchesBillingRetry(prior, doc, {...input,snapshot:snapshotFor(prior.document_number)}))
+        throw conflict('ข้อมูลไม่ตรงกับเลขที่จองไว้ กรุณาตรวจประวัติ');
+      return prior;
+    }
+    const pattern = encodeURIComponent('^' + prefix + '[0-9]{4}$');
+    const [last] = await request('?select=document_number&document_number=match.' + pattern + '&order=document_number.desc&limit=1');
+    const sequence = last ? Number(last.document_number.slice(-4)) + 1 : 1;
+    if (!Number.isInteger(sequence) || sequence > 9999) throw conflict('เลขเอกสารของเดือนนี้เต็มแล้ว');
+    const number = prefix + String(sequence).padStart(4,'0');
+    try {
+      const [created] = await request('', 'POST', {
+        id, document_number:number, document_type:doc.type, issue_date:doc.issueDate,
+        booking_id:input.bookingId ? String(input.bookingId).slice(0,100) : null,
+        customer_name:doc.customerName, customer_tax_id:String(input.snapshot.clientTax || '').slice(0,50),
+        subtotal:doc.subtotal, vat_amount:doc.vat, total_amount:doc.total,
+        snapshot:snapshotFor(number), status:'draft'
+      });
+      return created;
+    } catch (error) { if (error.status !== 409) throw error; }
+  }
+  throw conflict('มีการออกบิลพร้อมกันหลายรายการ กรุณาลองอีกครั้ง');
+}
+
 async function issueBillingDocument(token, input, auth) {
   const config = billingConfig();
   if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ออกบิล"), { status: 403 });
+  if (input.action === 'reserve') return reserveNumber(input, (...args) => tableRequest(config, ...args));
+  if (!/^[0-9a-f-]{36}$/.test(input.requestId || '')) throw conflict('กรุณารีเฟรชหน้าเว็บเพื่อใช้ระบบเลขอัตโนมัติ');
   const doc = validateDocument(input);
   const root = String(process.env.GOOGLE_BILLING_PARENT_FOLDER_ID || "root").trim();
   const drive = google.drive({ version: "v3", auth });
-  let record;
-  try {
-    [record] = await tableRequest(config, "", "POST", {
-      document_number: doc.number, document_type: doc.type, issue_date: doc.issueDate,
-      booking_id: input.bookingId ? String(input.bookingId).slice(0, 100) : null,
-      customer_name: doc.customerName, customer_tax_id: String(input.snapshot?.clientTax || "").slice(0, 50),
-      subtotal: doc.subtotal, vat_amount: doc.vat, total_amount: doc.total,
-      snapshot: input.snapshot, status: "draft",
-    });
-  } catch (error) {
-    if (error.status !== 409) throw error;
-    [record] = await tableRequest(config, `?document_number=eq.${encodeURIComponent(doc.number)}&select=*`);
-    if (!record || !matchesBillingRetry(record, doc, input)) throw error;
-    if (record.status === "issued") return record;
-    if (record.status !== "draft") throw error;
-  }
+  const [record] = await tableRequest(config, '?id=eq.' + input.requestId + '&select=*');
+  if (!record || record.document_number !== doc.number || !matchesBillingRetry(record, doc, input))
+    throw conflict('เลขหรือข้อมูลไม่ตรงกับบิลที่จองไว้');
+  if (record.status === 'issued') return record;
+  if (record.status !== 'draft') throw conflict('เลขนี้ถูกยกเลิกแล้ว');
   const customerFolderId = await ensureArchiveFolder(drive, root, doc.number, doc.issueDate, "ลูกค้า");
   const accountingFolderId = await ensureArchiveFolder(drive, root, doc.number, doc.issueDate, "บัญชี");
   async function upload(suffix, folderId, buffer) {
@@ -136,10 +168,11 @@ async function issueBillingDocument(token, input, auth) {
   }
   const customerFileId = await upload("ลูกค้า", customerFolderId, doc.customerPdf);
   const accountingFileId = await upload("บัญชี", accountingFolderId, doc.accountingPdf);
-  const [issued] = await tableRequest(config, `?id=eq.${encodeURIComponent(record.id)}`, "PATCH", {
+  const [issued] = await tableRequest(config, `?id=eq.${encodeURIComponent(record.id)}&status=eq.draft`, "PATCH", {
     drive_folder_id: customerFolderId, customer_file_id: customerFileId, accounting_file_id: accountingFileId,
     status: "issued", issued_at: new Date().toISOString(), updated_at: new Date().toISOString(),
   });
+  if (!issued) throw conflict('สถานะบิลเปลี่ยนแล้ว กรุณาตรวจประวัติ');
   return issued;
 }
 
@@ -175,4 +208,4 @@ async function voidBillingDocument(token, input, auth) {
   return { document: record, filesTrashed: true };
 }
 
-module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument, matchesBillingRetry, monthlyAccountingPdf };
+module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument, matchesBillingRetry, monthlyAccountingPdf, reserveNumber };

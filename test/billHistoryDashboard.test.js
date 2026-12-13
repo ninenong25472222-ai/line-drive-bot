@@ -11,11 +11,11 @@ test('type changes sync generated numbers, preserve custom fields and clear old 
   const $ = name => fields[name] ||= {};
   const ctx = { $, crypto: require('node:crypto').webcrypto, todayISO: () => '2026-12-12',
     billDateForFile: () => '20261212', billShortName: x => x, billSyncDocument() {}, billCalculate() {} };
-  for (const name of ['billSuggestedNumber', 'billTypeChanged']) {
+  for (const name of ['billClearNumber', 'billTypeChanged']) {
     const start = html.indexOf('function ' + name + '(');
     vm.runInNewContext(html.slice(start, html.indexOf('\n}', start) + 2), ctx);
   }
-  $('billNumber').value = $('billFileName').value = ctx.billAutoNumber = 'INV-001';
+  $('billNumber').value = $('billFileName').value = 'INV-001';
   $('billType').value = 'ใบเสร็จรับเงิน / ใบกำกับภาษี';
   ctx.billTypeChanged();
   assert.equal($('billNumber').value, '');
@@ -25,7 +25,7 @@ test('type changes sync generated numbers, preserve custom fields and clear old 
   $('billFileName').value = 'short';
   $('billType').value = 'ใบเสนอราคา';
   ctx.billTypeChanged();
-  assert.equal($('billNumber').value, 'CUSTOM');
+  assert.equal($('billNumber').value, '');
   assert.equal($('billFileName').value, 'short');
   assert.equal($('billVatConfirmed').checked, false);
   assert.equal($('billStatus').textContent, '');
@@ -34,12 +34,13 @@ test('type changes sync generated numbers, preserve custom fields and clear old 
 test('tax references are visible, complete and required for print, download and archive', () => {
   const fields = {};
   const $ = key => fields[key] ||= { value: '', focus() {} };
-  const ctx = { $, BILL_DOCUMENT_TYPES: { tax_invoice: 'tax' }, billThaiDate: x => x };
+  const ctx = { $, billIssued:false, billSeriesHint:()=>'', BILL_DOCUMENT_TYPES: { tax_invoice: 'tax' }, billThaiDate: x => x };
   vm.runInNewContext(html.slice(html.indexOf('function billSyncDocument()'), html.indexOf('function billTypeChanged()')), ctx);
   $('billType').value = 'tax';
   ctx.billSyncDocument();
   assert.equal(ctx.billReadyToPrint(), false);
-  $('billNumber').value = 'TAX-' + '9'.repeat(36);
+  $('billNumber').value = 'TAX-202612-0001';
+  ctx.billIssued = true;
   $('billBook').value = '001';
   ctx.billSyncDocument();
   assert.equal(ctx.billReadyToPrint(), true);
@@ -48,7 +49,7 @@ test('tax references are visible, complete and required for print, download and 
   $('billType').value = 'quote';
   ctx.billSyncDocument();
   assert.ok($('billBookPrint').hidden);
-  assert.equal(html.split('if (!billReadyToPrint()) return;').length - 1, 3);
+  assert.equal(html.split('if (!billReadyToPrint()) return;').length - 1, 2);
 });
 
 test('bill history has search, type, month and clear filters', () => {
@@ -72,7 +73,8 @@ test('central history supports expanding a compact row and reusing an issued doc
   assert.match(html, /data-bill-source/);
   assert.match(html, /function billCreateFromCentral\(id, type\)/);
   assert.match(html, /!\['issued', 'void'\]\.includes\(source\.status\)/);
-  assert.match(html, /billSuggestedNumber\(type\)/);
+  assert.match(html, /id="billNumber" readonly/);
+  assert.doesNotMatch(html, /billSuggestedNumber/);
   assert.match(html, /billVatConfirmed'\)\.checked = type === 'tax_invoice'/);
 });
 

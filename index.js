@@ -1439,6 +1439,7 @@ app.get("/admin/billing", async (req, res) => {
 });
 
 app.post("/admin/billing", express.json({ limit: "18mb" }), async (req, res) => {
+    res.set("X-Billing-Numbering", "monthly-v1");
     try {
         const issued = await issueBillingDocument(cleanText(req.get("x-booking-edit-token") || ""), req.body || {}, auth);
         return res.status(201).json({ document: issued });
