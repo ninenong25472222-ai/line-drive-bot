@@ -440,9 +440,10 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 
   <section class="panel filters">
     <input class="ctl search" id="q" type="search" placeholder="ค้นหาชื่อ เลขจอง รถ เบอร์โทร สถานที่" aria-label="ค้นหา">
-    <select class="ctl" id="period" aria-label="ช่วงเวลา">
+    <select class="ctl" id="period" aria-label="ช่วงเวลา" title="เลือกช่วงเวลาหรือเดือน">
       <option value="upcoming">ตั้งแต่วันนี้</option><option value="today">เฉพาะวันนี้</option><option value="week">7 วันข้างหน้า</option>
       <option value="month">30 วันข้างหน้า</option><option value="past">ที่ผ่านมาแล้ว</option><option value="all">ทั้งหมด</option>
+      <optgroup id="bookingMonths" label="กรองเฉพาะเดือน"></optgroup>
     </select>
     <details class="filterMore"><summary class="btn">ตัวกรองเพิ่มเติม</summary><div class="filterExtras"><select class="ctl" id="mode" aria-label="ประเภทงาน">
       <option value="both">ส่งและคืนรถ</option><option value="pickup">เฉพาะส่งรถ</option><option value="return">เฉพาะคืนรถ</option>
@@ -767,10 +768,29 @@ function events(list) {
   });
   return out;
 }
+function isBookingMonth(value) { return /^\d{4}-\d{2}$/.test(value); }
+function fillBookingMonths(today, target) {
+  var select = $('period'), group = $('bookingMonths'), selected = target || select.value;
+  var months = new Set([today.slice(0, 7)]);
+  if (isBookingMonth(selected)) months.add(selected);
+  rows.forEach(function (r) {
+    if (r._p) months.add(r._p.slice(0, 7));
+    if (r._r) months.add(r._r.slice(0, 7));
+  });
+  var keys = Array.from(months).sort().reverse();
+  if (group.dataset.keys === keys.join(',')) { if (target) select.value = target; return; }
+  group.dataset.keys = keys.join(',');
+  group.replaceChildren();
+  keys.forEach(function (key) {
+    group.appendChild(new Option(thaiDate(key + '-01', {month:'long', year:'numeric'}), key));
+  });
+  select.value = selected;
+}
 function inPeriod(e, today) {
   if (view.day) return e.d === view.day;
   var p = $('period').value;
   if (!e.d) return p === 'all' || p === 'upcoming';
+  if (isBookingMonth(p)) return e.d.slice(0, 7) === p;
   if (p === 'all') return true;
   if (p === 'past') return e.d < today;
   if (p === 'upcoming') return e.d >= today;
@@ -837,7 +857,11 @@ function card(e) {
 
 function render() {
   var today = todayISO(), allMatching = base(true), list = base(false), p = $('period').value;
+  fillBookingMonths(today);
   var ev = events(list).filter(function (e) { return inPeriod(e, today); });
+  if (isBookingMonth(p)) {
+    list = Array.from(new Set(ev.map(function (e) { return e.r; })));
+  }
   var sign = (!view.day && p === 'past') ? -1 : 1;
   ev.sort(function (a, b) {
     return sign * (a.d || '9999').localeCompare(b.d || '9999') ||
@@ -848,7 +872,9 @@ function render() {
   $('sTotal').textContent = list.length;
   $('sOther').textContent = list.filter(function (r) { return r._oth; }).length;
   $('sBad').textContent = list.filter(function (r) { return r._bad; }).length;
-  $('sDup').textContent = rows.filter(function (r) { return r._duplicate && r.deletion_status !== 'deleted'; }).length;
+  var duplicates = rows.filter(function (r) { return r._duplicate && r.deletion_status !== 'deleted'; });
+  if (isBookingMonth(p)) duplicates = new Set(events(duplicates).filter(function (e) { return inPeriod(e, today); }).map(function (e) { return e.r; }));
+  $('sDup').textContent = isBookingMonth(p) ? duplicates.size : duplicates.length;
   $('sSoon').textContent = list.filter(function (r) { return (r._p && inWin(r._p, r._pt)) || (r._r && inWin(r._r, r._rt)); }).length;
   document.querySelectorAll('[data-quick-filter]').forEach(function (button) { button.setAttribute('aria-pressed', String(view.quickFilter === button.dataset.quickFilter)); });
   // ชิปวันที่เลือก
@@ -2316,13 +2342,29 @@ function setCalendarMode(mode) { view.calMode = mode; if (!$('calendar').hidden)
 $('calMonthBtn').onclick = function () { setCalendarMode('month'); };
 $('calTimelineBtn').onclick = function () { setCalendarMode('timeline'); };
 $('timelineCarFilter').onchange = function () { view.calCar = this.value || ''; if (!$('calendar').hidden) renderCal(); };
-function moveCal(n) { view.cal.m += n; if (view.cal.m < 0) { view.cal.m = 11; view.cal.y--; } if (view.cal.m > 11) { view.cal.m = 0; view.cal.y++; } renderCal(); }
+function syncCalendarMonth() {
+  if (!isBookingMonth($('period').value)) return renderCal();
+  view.day = ''; view.calSelectedId = ''; LIMIT = 40;
+  var key = view.cal ? view.cal.y + '-' + pad(view.cal.m + 1) : todayISO().slice(0, 7);
+  fillBookingMonths(todayISO(), key);
+  refreshAll();
+}
+function moveCal(n) { view.cal.m += n; if (view.cal.m < 0) { view.cal.m = 11; view.cal.y--; } if (view.cal.m > 11) { view.cal.m = 0; view.cal.y++; } syncCalendarMonth(); }
 $('cPrev').onclick = function () { moveCal(-1); };
 $('cNext').onclick = function () { moveCal(1); };
-$('cToday').onclick = function () { view.cal = null; renderCal(); };
+$('cToday').onclick = function () { view.cal = null; syncCalendarMonth(); };
 var timer;
 $('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { LIMIT = 40; refreshAll(); }, 150); });
-['period', 'mode', 'source', 'kind', 'lifecycle', 'rentalStatus'].forEach(function (id) { $(id).addEventListener('change', function () { view.quickFilter = ''; if (id === 'period') view.day = ''; LIMIT = 40; refreshAll(); }); });
+['period', 'mode', 'source', 'kind', 'lifecycle', 'rentalStatus'].forEach(function (id) {
+  $(id).addEventListener('change', function () {
+    view.quickFilter = '';
+    if (id === 'period') {
+      view.day = ''; view.calSelectedId = '';
+      if (isBookingMonth(this.value)) view.cal = { y: +this.value.slice(0,4), m: +this.value.slice(5) - 1 };
+    }
+    LIMIT = 40; refreshAll();
+  });
+});
 $('rentalStatusClose').onclick = closeRentalStatus;
 $('rentalStatusCancel').onclick = closeRentalStatus;
 $('rentalStatusModal').addEventListener('click', function (e) { if (e.target === $('rentalStatusModal')) closeRentalStatus(); });

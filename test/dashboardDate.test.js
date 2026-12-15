@@ -339,3 +339,22 @@ test("Dashboard previews complete booking confirmations without loading a third-
   assert.match(workspace, /50,000 บาท/);
   assert.match(workspace, /data-booking-pdf/);
 });
+test("Month filter keeps only the matching pickup or return across years", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "web", "dashboard.source.html"), "utf8");
+  const controls = {period: {value: "2026-12"}, mode: {value: "both"}};
+  const {events, inPeriod} = vm.runInNewContext(
+    source.slice(source.indexOf("function events(list)"), source.indexOf("function inWin(")) + "; ({events,inPeriod})",
+    {view: {day: ""}, $: id => controls[id]}
+  );
+  const rows = [{_p:"2026-12-31", _r:"2027-01-02"}, {_p:"2025-12-31"}, {}];
+  const dates = () => Array.from(events(rows).filter(e => inPeriod(e,"2026-12-15")), e => e.d);
+  assert.deepEqual(dates(), ["2026-12-31"]);
+  controls.period.value = "2027-01";
+  assert.deepEqual(dates(), ["2027-01-02"]);
+  controls.mode.value = "pickup";
+  assert.deepEqual(dates(), []);
+  controls.mode.value = "return";
+  assert.deepEqual(dates(), ["2027-01-02"]);
+  controls.period.value = "all";
+  assert.equal(dates().length, 3);
+});
