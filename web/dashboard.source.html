@@ -387,9 +387,25 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 #billPreviewPage{overflow:auto;max-height:calc(94dvh - 140px);padding:8px}
 #billPreviewPage canvas{display:block;width:100%!important;height:auto!important;margin:auto;box-shadow:0 2px 7px #172b3a24;cursor:zoom-in}
 #billPreviewPage.zoom canvas{width:max(900px,150%)!important;max-width:none;cursor:zoom-out}
+#issueFeedback{position:fixed;inset:0;margin:auto;width:min(360px,90vw);max-height:85vh;overflow:auto;padding:26px 22px 20px;border:0;border-radius:22px;box-shadow:0 18px 64px #082b4940;color:#102d43;background:white;text-align:center;overflow-wrap:anywhere}
+#issueFeedback::backdrop{background:rgba(10,34,55,.38)}
+#issueFeedback svg{display:block;margin:0 auto 14px;background:#dcfce7;color:#15803d;border-radius:50%;width:76px;height:76px}
+#issueFeedback[data-result="error"] svg{color:#c62332;background:#ffe6e8}
+#issueFeedback h2{font-size:21px;line-height:1.4;margin:0}
+#issueFeedback p{font-size:16px;line-height:1.6;color:#40576a;margin:8px 0 0;white-space:pre-line}
+#issueFeedback p:empty{display:none}
+#issueFeedback button{margin-top:18px;min-width:125px}
+@media(prefers-reduced-motion:no-preference){#issueFeedback[open] svg{animation:issuePop .25s ease-out}}
+@keyframes issuePop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
 </style>
 </head>
 <body>
+<dialog id="issueFeedback" aria-labelledby="issueTitle" aria-describedby="issueDetail">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><path id="issueMark" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2 id="issueTitle"></h2>
+  <p id="issueDetail"></p>
+  <form method="dialog"><button type="submit" class="btn primary" autofocus>ตกลง</button></form>
+</dialog>
 <div id="lifecycleToast" role="status" aria-live="polite" hidden></div>
 <main class="app">
 <header class="top">
@@ -2159,15 +2175,30 @@ async function billPost(payload) {
   if (!response.ok || !data.document) throw new Error(data.error || 'จัดเก็บบิลไม่สำเร็จ');
   return data;
 }
+var issueFeedbackTimer;
+function showIssueFeedback(ok, title, detail, keepOpen) {
+  clearTimeout(issueFeedbackTimer);
+  var dialog = $('issueFeedback');
+  dialog.dataset.result = ok ? 'success' : 'error';
+  $('issueMark').setAttribute('d', ok ? 'M16 33 L27 44 L49 21' : 'M20 20 L44 44 M44 20 L20 44');
+  $('issueTitle').textContent = title;
+  $('issueDetail').textContent = detail || '';
+  if (!dialog.open) dialog.showModal();
+  if (ok && !keepOpen) issueFeedbackTimer = setTimeout(function () { dialog.close(); }, 2800);
+}
 async function billIssueToDrive() {
   var button = $('billIssue');
   if (button.disabled) return;
   if (billIssued) { billSwitchTab('history'); return; }
-  if (!editToken()) { $('billStatus').textContent = 'กรุณาปลดล็อกข้อมูลก่อนออกบิล'; return; }
-  if (!$('billDate').value || !$('billClientName').value.trim()) { $('billStatus').textContent = 'กรอกวันที่ และชื่อลูกค้าให้ครบ'; return; }
-  if ($('billType').value === 'ใบเสร็จรับเงิน / ใบกำกับภาษี' && !$('billVatConfirmed').checked) { $('billStatus').textContent = 'ยืนยันสถานะจดทะเบียน VAT ก่อนออกใบกำกับภาษี'; return; }
+  function rejectBill(reason) {
+    $('billStatus').textContent = reason;
+    showIssueFeedback(false, 'ยังออกบิลไม่สำเร็จ', reason);
+  }
+  if (!editToken()) return rejectBill('กรุณาปลดล็อกข้อมูลก่อนออกบิล');
+  if (!$('billDate').value || !$('billClientName').value.trim()) return rejectBill('กรอกวันที่ และชื่อลูกค้าให้ครบ');
+  if ($('billType').value === 'ใบเสร็จรับเงิน / ใบกำกับภาษี' && !$('billVatConfirmed').checked) return rejectBill('ยืนยันสถานะจดทะเบียน VAT ก่อนออกใบกำกับภาษี');
   if ($('billVatConfirmed').checked && $('billType').value === 'ใบเสร็จรับเงิน / ใบกำกับภาษี' && !$('billVat').checked) {
-    $('billStatus').textContent = 'กรุณาเปิด VAT 7% ก่อนออกใบกำกับภาษี'; return;
+    return rejectBill('กรุณาเปิด VAT 7% ก่อนออกใบกำกับภาษี');
   }
   billCalculate();
   button.disabled = true;
@@ -2213,9 +2244,14 @@ async function billIssueToDrive() {
     $('billIssueResult').innerHTML = billDriveLink(data.document.customer_file_id, 'เปิดไฟล์ลูกค้า') + billDriveLink(data.document.accounting_file_id, 'เปิดไฟล์บัญชี');
     $('billHistorySearch').value = $('billHistoryType').value = $('billHistoryMonth').value = '';
     billSwitchTab('history');
+    showIssueFeedback(true, 'ออกบิลสำเร็จ', data.document.document_number + '\nเก็บไฟล์ลูกค้าและบัญชีใน Drive แล้ว');
   } catch (error) {
-    if (!billIssued) { $('billNumber').value = ''; billSyncDocument(); }
-    $('billStatus').textContent = 'ยังออกบิลไม่สำเร็จ: ' + (error.message || 'เกิดข้อผิดพลาด');
+    if (billIssued) {
+      showIssueFeedback(true, 'ออกบิลสำเร็จ', 'บันทึกไฟล์แล้ว แต่แสดงผลไม่ครบ กรุณาตรวจประวัติก่อนออกซ้ำ', true);
+      return;
+    }
+    $('billNumber').value = ''; billSyncDocument();
+    rejectBill(error.message || 'เกิดข้อผิดพลาด กรุณาตรวจประวัติก่อนออกซ้ำ');
   } finally { $('billingModal').inert = false; button.disabled = false; }
 }
 
@@ -2456,7 +2492,7 @@ $('today').textContent = 'วันนี้ ' + thaiDate(todayISO());
 billRenderHistory();
 load();
 </script>
-<script src="/booking-workspace.js?v=20261129-route-fix-v2" defer></script>
+<script src="/booking-workspace.js?v=20261215-result" defer></script>
 <script src="/assets/bill-ocr.js?v=20261118-1" defer></script>
 </body>
 </html>

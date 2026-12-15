@@ -346,6 +346,7 @@
       if (invalid) {
         by('bookingErr').textContent = invalid.message;
         if (invalid.field) { invalid.field.focus(); invalid.field.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        window.showIssueFeedback(false, 'ยังบันทึกใบจองไม่สำเร็จ', invalid.message);
         return;
       }
       new FormData(form).forEach(function (value, key) { if (key !== 'edit_token' && key !== 'wants_tax_invoice' && key !== 'withhold_tax_5' && key !== 'document_language') data[key] = value; });
@@ -380,17 +381,20 @@
         if (!result || !result.id) throw new Error('ระบบไม่ยืนยันการบันทึก กรุณารีเฟรชรายการก่อนลองใหม่');
         try { sessionStorage.setItem('rd_edit_token', tokenValue); } catch (e) {}
         var documentData = Object.assign({}, data, result, { car: result.car || data.car });
+        var bookingLabel = documentData.booking_no ? 'เลขจอง ' + documentData.booking_no : '';
+        window.showIssueFeedback(true, 'บันทึกใบจองสำเร็จ', bookingLabel);
         close('bookingModal');
         by('rf').click();
         try {
           await previewBookingPdf(documentData, language);
         } catch (previewError) {
-          alert('บันทึกใบจองเรียบร้อยแล้ว แต่เปิดตัวอย่าง PDF ไม่สำเร็จ ใบจองถูกบันทึกไว้แล้ว สามารถเปิดร่างจากรายการจองได้ (' + (previewError.message || 'ข้อผิดพลาดในการสร้าง PDF') + ')');
+          window.showIssueFeedback(true, 'บันทึกใบจองสำเร็จ', 'บันทึกใบจองเรียบร้อยแล้ว แต่เปิดตัวอย่าง PDF ไม่สำเร็จ เปิดร่างจากรายการจองได้โดยไม่ต้องบันทึกซ้ำ', true);
         }
       } catch (error) {
         var conflict = error.detail && error.detail.conflict;
         var message = conflict ? error.message + ' (' + (conflict.booking_no || conflict.customer_name || 'มีรายการเดิม') + ')' : error.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้อง กรุณาตรวจสอบรหัสแล้วลองอีกครั้ง' : error.status === 503 ? 'ระบบบันทึกยังตั้งค่าไม่ครบ กรุณาแจ้งผู้ดูแลระบบ' : error.name === 'TypeError' ? 'เชื่อมต่อระบบบันทึกไม่สำเร็จ กรุณาตรวจสัญญาณอินเทอร์เน็ตแล้วลองอีกครั้ง' : (error.message || 'บันทึกใบจองไม่สำเร็จ');
         by('bookingErr').textContent = message;
+        window.showIssueFeedback(false, 'ยังบันทึกใบจองไม่สำเร็จ', message);
       } finally {
         by('bookingSave').disabled = false;
       }

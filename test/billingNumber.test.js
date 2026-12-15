@@ -60,7 +60,8 @@ test('dashboard uses one number for both copies and retries lost success respons
   $('billDate').value=doc.date;
   $('billClientName').value='Test';
   $('billVat').checked=$('billVatConfirmed').checked=true;
-  const ctx={$,TextEncoder,crypto:crypto.webcrypto,billCorrection:null,billCheckCorrection(){},billSetCorrection(){},billIssued:false,billBookingId:null,BILL_DOCUMENT_TYPES:{tax_invoice:doc.type},
+  const feedback=[];
+  const ctx={$,showIssueFeedback(...args){feedback.push(args);},TextEncoder,crypto:crypto.webcrypto,billCorrection:null,billCheckCorrection(){},billSetCorrection(){},billIssued:false,billBookingId:null,BILL_DOCUMENT_TYPES:{tax_invoice:doc.type},
     editToken:()=>true,billCalculate(){},loadHtml2Pdf(){},billSwitchTab(){},billSyncDocument(){},billDriveLink:()=>'',billSnapshot:()=>({...doc.snapshot}),
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     billPdfForArchive(){copies.push($('billNumber').value);return 'pdf';},
@@ -74,8 +75,11 @@ test('dashboard uses one number for both copies and retries lost success respons
   require('node:vm').runInNewContext(html.slice(start,html.indexOf('\n}',start)+2),ctx);
   await ctx.billIssueToDrive();
   assert.match($('billStatus').textContent,/offline/);
+  assert.equal(feedback[0][0],false);
   await ctx.billIssueToDrive();
   assert.equal(ctx.billIssued,true);
+  assert.equal(feedback[1][0],true);
+  assert.match(feedback[1][2],/TAX-202612-0001/);
   assert.deepEqual(copies,['TAX-202612-0001','TAX-202612-0001']);
   assert.equal(storage.size,0);
 });
