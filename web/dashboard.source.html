@@ -123,7 +123,14 @@ h1{font-size:26px;line-height:1.2;margin:0}
 .save,.login .go{background:var(--brand);border-color:var(--brand)}
 .btn.iconBtn{min-width:42px;width:42px;padding:9px;display:inline-grid;place-items:center}
 .iconBtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.filters{grid-template-columns:minmax(240px,1fr) minmax(170px,240px) auto;align-items:start}
+.filters{grid-template-columns:minmax(180px,1fr) minmax(145px,180px) minmax(155px,185px) auto;align-items:start}
+#bookingMonth{background-color:#eff8ff;border-color:#93c9ed;color:#075e99;font-weight:600}
+@media(max-width:800px){
+  .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .filters .search,.filters .filterMore{grid-column:1/-1}
+  .filters #period,.filters #bookingMonth{padding-inline:6px;font-size:14px}
+}
+@media(max-width:355px){.filters #period,.filters #bookingMonth{grid-column:1/-1}}
 .filters .filterMore{position:relative;min-width:140px}
 .filterMore summary{list-style:none;text-align:center;display:flex;align-items:center;justify-content:center}
 .filterMore summary::-webkit-details-marker{display:none}
@@ -144,7 +151,7 @@ h1{font-size:26px;line-height:1.2;margin:0}
   .top{display:block}.topActions{justify-content:flex-start;margin-top:10px;gap:6px}
   .topActions .btn{min-height:42px;padding:8px 11px;font-size:14px}
   .topActions .iconBtn{padding:8px;width:42px}
-  .filters{grid-template-columns:minmax(0,1fr) minmax(132px,.7fr);gap:8px}
+  .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .filters .search{grid-column:1/-1}
   .filters .filterMore{grid-column:1/-1}
   .filterExtras{position:static;width:100%;margin-top:8px;box-shadow:none}
@@ -440,10 +447,14 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 
   <section class="panel filters">
     <input class="ctl search" id="q" type="search" placeholder="ค้นหาชื่อ เลขจอง รถ เบอร์โทร สถานที่" aria-label="ค้นหา">
-    <select class="ctl" id="period" aria-label="ช่วงเวลา" title="เลือกช่วงเวลาหรือเดือน">
+    <select class="ctl" id="period" aria-label="ช่วงเวลา">
       <option value="upcoming">ตั้งแต่วันนี้</option><option value="today">เฉพาะวันนี้</option><option value="week">7 วันข้างหน้า</option>
       <option value="month">30 วันข้างหน้า</option><option value="past">ที่ผ่านมาแล้ว</option><option value="all">ทั้งหมด</option>
-      <optgroup id="bookingMonths" label="กรองเฉพาะเดือน"></optgroup>
+      <option value="specific" disabled hidden>เฉพาะเดือน</option>
+    </select>
+    <select class="ctl" id="bookingMonth" aria-label="เลือกเดือนและปี">
+      <option value="">ทุกเดือน</option>
+      <optgroup id="bookingMonths" label="เลือกเดือนและปี"></optgroup>
     </select>
     <details class="filterMore"><summary class="btn">ตัวกรองเพิ่มเติม</summary><div class="filterExtras"><select class="ctl" id="mode" aria-label="ประเภทงาน">
       <option value="both">ส่งและคืนรถ</option><option value="pickup">เฉพาะส่งรถ</option><option value="return">เฉพาะคืนรถ</option>
@@ -770,7 +781,7 @@ function events(list) {
 }
 function isBookingMonth(value) { return /^\d{4}-\d{2}$/.test(value); }
 function fillBookingMonths(today, target) {
-  var select = $('period'), group = $('bookingMonths'), selected = target || select.value;
+  var select = $('bookingMonth'), group = $('bookingMonths'), selected = target || select.value;
   var months = new Set([today.slice(0, 7)]);
   if (isBookingMonth(selected)) months.add(selected);
   rows.forEach(function (r) {
@@ -788,7 +799,7 @@ function fillBookingMonths(today, target) {
 }
 function inPeriod(e, today) {
   if (view.day) return e.d === view.day;
-  var p = $('period').value;
+  var p = $('bookingMonth').value || $('period').value;
   if (!e.d) return p === 'all' || p === 'upcoming';
   if (isBookingMonth(p)) return e.d.slice(0, 7) === p;
   if (p === 'all') return true;
@@ -856,7 +867,7 @@ function card(e) {
 }
 
 function render() {
-  var today = todayISO(), allMatching = base(true), list = base(false), p = $('period').value;
+  var today = todayISO(), list = base(false), p = $('bookingMonth').value || $('period').value;
   fillBookingMonths(today);
   var ev = events(list).filter(function (e) { return inPeriod(e, today); });
   if (isBookingMonth(p)) {
@@ -2343,7 +2354,7 @@ $('calMonthBtn').onclick = function () { setCalendarMode('month'); };
 $('calTimelineBtn').onclick = function () { setCalendarMode('timeline'); };
 $('timelineCarFilter').onchange = function () { view.calCar = this.value || ''; if (!$('calendar').hidden) renderCal(); };
 function syncCalendarMonth() {
-  if (!isBookingMonth($('period').value)) return renderCal();
+  if (!$('bookingMonth').value) return renderCal();
   view.day = ''; view.calSelectedId = ''; LIMIT = 40;
   var key = view.cal ? view.cal.y + '-' + pad(view.cal.m + 1) : todayISO().slice(0, 7);
   fillBookingMonths(todayISO(), key);
@@ -2355,11 +2366,13 @@ $('cNext').onclick = function () { moveCal(1); };
 $('cToday').onclick = function () { view.cal = null; syncCalendarMonth(); };
 var timer;
 $('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { LIMIT = 40; refreshAll(); }, 150); });
-['period', 'mode', 'source', 'kind', 'lifecycle', 'rentalStatus'].forEach(function (id) {
+['period', 'bookingMonth', 'mode', 'source', 'kind', 'lifecycle', 'rentalStatus'].forEach(function (id) {
   $(id).addEventListener('change', function () {
     view.quickFilter = '';
-    if (id === 'period') {
+    if (id === 'period' || id === 'bookingMonth') {
       view.day = ''; view.calSelectedId = '';
+      if (id === 'period') $('bookingMonth').value = '';
+      else $('period').value = this.value ? 'specific' : 'all';
       if (isBookingMonth(this.value)) view.cal = { y: +this.value.slice(0,4), m: +this.value.slice(5) - 1 };
     }
     LIMIT = 40; refreshAll();
