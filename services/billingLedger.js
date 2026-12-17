@@ -86,7 +86,7 @@ async function monthlyAccountingPdf(token, month, auth) {
 async function listBillingDocuments(token) {
   const config = billingConfig();
   if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ดูทะเบียนบิล"), { status: 403 });
-  return tableRequest(config, "?select=id,document_number,document_type,issue_date,booking_id,customer_name,subtotal,vat_amount,total_amount,status,void_reason,voided_at,customer_file_id,accounting_file_id,snapshot&order=issue_date.desc,created_at.desc&limit=500");
+  return tableRequest(config, "?select=id,document_number,document_type,issue_date,booking_id,customer_name,subtotal,vat_amount,total_amount,status,void_reason,voided_at,customer_file_id,accounting_file_id,snapshot,updated_at&order=issue_date.desc,created_at.desc&limit=500");
 }
 
 function matchesBillingRetry(record, doc, input) {
@@ -151,6 +151,11 @@ async function issueBillingDocument(token, input, auth) {
   const config = billingConfig();
   if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ออกบิล"), { status: 403 });
   if (input.action === 'reserve') return reserveNumber(input, (...args) => tableRequest(config, ...args));
+  if (input.action === 'reviseUnsent') {
+    const doc = validateDocument(input);
+    return reviseUnsent(input, doc, (...args) => tableRequest(config, ...args), google.drive({ version: "v3", auth }));
+  }
+  if (input.action) throw conflict('ไม่รู้จักคำสั่งบิล');
   if (!/^[0-9a-f-]{36}$/.test(input.requestId || '')) throw conflict('กรุณารีเฟรชหน้าเว็บเพื่อใช้ระบบเลขอัตโนมัติ');
   const doc = validateDocument(input);
   const root = String(process.env.GOOGLE_BILLING_PARENT_FOLDER_ID || "root").trim();
@@ -189,6 +194,68 @@ async function issueBillingDocument(token, input, auth) {
   return issued;
 }
 
+async function reviseUnsent(input, doc, request, drive) {
+  const s = input.snapshot;
+  if (input.confirmUnsent !== true || !/^[a-f0-9-]{36}$/i.test(input.id || '') ||
+      !input.version || s.number !== doc.number || s.date !== doc.issueDate || s.type !== input.type ||
+      s.profile?.signature || !Array.isArray(s.items) || !s.items.length)
+    throw conflict('ตรวจข้อมูลและยืนยันว่ายังไม่ได้ส่งเอกสารก่อนแก้เลขเดิม');
+  const [row] = await request('?id=eq.' + input.id + '&select=*');
+  if (!row || row.status !== 'issued' || row.updated_at !== input.version ||
+      row.document_number !== doc.number || row.issue_date !== doc.issueDate || row.document_type !== doc.type ||
+      !/^(TAX|INV|QT|RC)-\d{6}-\d{4,}$/.test(doc.number) ||
+      !row.customer_file_id || !row.accounting_file_id || !row.snapshot ||
+      row.snapshot.sentAt || row.snapshot.accountingSentAt || row.snapshot.postedAt)
+    throw conflict('เอกสารเปลี่ยนไปหรือแก้เลขเดิมไม่ได้ กรุณาเปิดประวัติใหม่');
+  const base = s.items.reduce((sum, item) => {
+    const qty = Number(item.qty), price = Number(item.price);
+    if (!(qty >= 0 && price >= 0)) throw conflict('ตรวจจำนวนและราคา');
+    return sum + qty * price;
+  }, 0);
+  const vat = s.vat ? base * 0.07 : 0, net = base + vat - (s.wht ? base * 0.05 : 0);
+  if (![base, vat, net].every((v,i) => Math.abs(v - [doc.subtotal,doc.vat,doc.total][i]) <= 0.005001) ||
+      Number(String(s.total).replace(/,/g,'')) !== doc.total) throw conflict('ยอดเงินไม่ตรงกับรายการ');
+  if (doc.type === 'tax_invoice' && (await request('?document_type=eq.receipt&status=neq.void&snapshot->>reference=eq.' + doc.number + '&select=id&limit=1')).length)
+    throw conflict('มีใบเสร็จอ้างอิงแล้ว กรุณาตรวจประวัติ');
+  // Stage a separate pair. Only switch both live links in one conditional database write.
+  const revision = require('node:crypto').randomUUID();
+  const now = new Date().toISOString();
+  const snapshot = { ...s, revisions: [...(row.snapshot.revisions || []), {
+    at:now, confirmedUnsent:true, customer:row.customer_file_id, accounting:row.accounting_file_id, total:row.total_amount
+  }] };
+  delete snapshot.replaces;
+  if (row.snapshot.replaces) snapshot.replaces = row.snapshot.replaces;
+  if (doc.type === 'receipt' && (s.reference || '') !== (row.snapshot.reference || ''))
+    throw conflict('ไม่สามารถเปลี่ยนเลขอ้างอิงใบเสร็จในโหมดนี้ได้');
+  const created = [];
+  let committing = false;
+  try {
+    for (const [role, oldId, bytes] of [['ลูกค้า',row.customer_file_id,doc.customerPdf],['บัญชี',row.accounting_file_id,doc.accountingPdf]]) {
+      const {data:old} = await drive.files.get({fileId:oldId,fields:'parents,trashed,mimeType'});
+      if (old.trashed || old.mimeType !== 'application/pdf' || old.parents?.length !== 1) throw conflict('ไม่พบโฟลเดอร์บิลเดิมใน Drive');
+      const {data:file} = await drive.files.create({
+        requestBody:{name:doc.number+'-'+role+'-'+revision+'.pdf',parents:old.parents},
+        media:{mimeType:'application/pdf',body:Readable.from(bytes)},fields:'id,md5Checksum'
+      });
+      if (file.id) created.push(file.id);
+      if (!file.id || file.md5Checksum !== require('node:crypto').createHash('md5').update(bytes).digest('hex'))
+        throw conflict('ตรวจสอบ PDF ใน Drive ไม่สำเร็จ');
+    }
+    committing = true;
+    const [updated] = await request('?id=eq.'+row.id+'&status=eq.issued&updated_at=eq.'+encodeURIComponent(row.updated_at), 'PATCH', {
+      snapshot, customer_name:doc.customerName, subtotal:doc.subtotal, vat_amount:doc.vat, total_amount:doc.total,
+      customer_file_id:created[0], accounting_file_id:created[1], updated_at:now
+    });
+    if (updated) return updated;
+    committing = false;
+    throw conflict('มีการแก้ไขจากหน้าต่างอื่น กรุณาเปิดประวัติใหม่');
+  } catch (err) {
+    // A network timeout during PATCH has an unknown outcome. Never trash potentially live PDFs.
+    if (!committing) await Promise.allSettled(created.map(fileId => drive.files.update({fileId, requestBody:{trashed:true}})));
+    throw err;
+  }
+}
+
 async function voidBillingDocument(token, input, auth) {
   const config = billingConfig();
   if (!(await verifyAdmin(token, config))) throw Object.assign(new Error("ไม่มีสิทธิ์ยกเลิกบิล"), { status: 403 });
@@ -221,4 +288,4 @@ async function voidBillingDocument(token, input, auth) {
   return { document: record, filesTrashed: true };
 }
 
-module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument, matchesBillingRetry, monthlyAccountingPdf, reserveNumber };
+module.exports = { billingConfig, verifyAdmin, validateDocument, listBillingDocuments, issueBillingDocument, voidBillingDocument, matchesBillingRetry, monthlyAccountingPdf, reserveNumber, reviseUnsent };

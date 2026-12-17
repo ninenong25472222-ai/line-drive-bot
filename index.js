@@ -1430,6 +1430,7 @@ app.get("/admin/billing/accounting", async (req, res) => {
 });
 
 app.get("/admin/billing", async (req, res) => {
+    res.set("X-Billing-Revision", "unsent-v1");
     try {
         return res.json({ documents: await listBillingDocuments(cleanText(req.get("x-booking-edit-token") || "")) });
     } catch (error) {

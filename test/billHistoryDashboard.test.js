@@ -34,6 +34,14 @@ test('preview renders locally on repeat, restores the form and never posts or re
   assert.equal(revoked.length,3);
   assert.equal(labels.length,3);
   for(const [label,number] of labels){assert.match(label,/ตัวอย่าง/);assert.match(number,/ยังไม่ออกเลข/)}
+  ctx.billRevision={document_number:'TAX-202612-0008'};
+  await ctx.previewBillPdf();
+  assert.match(labels.at(-1)[0],/ตัวอย่าง/);
+  assert.equal(labels.at(-1)[1],ctx.billRevision.document_number);
+  assert.equal($('billNumberPrint').textContent,'original');
+  $('billPreviewDialog').open=false;
+  ctx.clearBillPreview();
+  ctx.billRevision=null;
   ctx.loadHtml2Pdf=()=>{throw Error('offline')};
   await ctx.previewBillPdf();
   assert.equal($('billingModal').inert,false);

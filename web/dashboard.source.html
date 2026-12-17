@@ -613,6 +613,10 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
       <button class="btn save" id="billDownload" type="button">ดาวน์โหลด PDF</button>
       <label class="muted"><input id="billVatConfirmed" type="checkbox"> ยืนยันสถานะ VAT (เมื่อออกใบกำกับภาษี)<span class="billVatHint">ระบบติ๊กให้เมื่อเลือกใบกำกับภาษี โปรดตรวจว่ากิจการจด VAT จริงก่อนออกเอกสาร</span></label>
       <button class="btn" id="billPreview" type="button" aria-haspopup="dialog">ดูตัวอย่าง PDF</button>
+      <div id="billRevisionPanel" hidden style="flex-basis:100%;background:#fff4df;padding:12px;border-radius:12px;color:#623600">
+        <label><input type="checkbox" id="billUnsent"> ยืนยันว่าทั้งสองฉบับยังไม่ได้ส่งให้ลูกค้าหรือฝ่ายบัญชี และยังไม่ได้ลงบัญชีหรือยื่นภาษี</label>
+        <button class="btn" id="billRevisionCancel" type="button">เลิกแก้ไข</button>
+      </div>
       <button class="btn save" id="billIssue" type="button">ออกและเก็บบิลใน Drive</button>
     </div>
     <div id="billReceiptOptions" hidden>
@@ -1697,6 +1701,10 @@ function billSyncDocument() {
   $('billDatePrint').textContent = billThaiDate($('billDate').value) || '-';
 }
 function billReadyToPrint() {
+  if (typeof billRevision !== 'undefined' && billRevision) {
+    $('billStatus').textContent = 'ใช้ปุ่มดูตัวอย่าง PDF ก่อนบันทึกฉบับแก้ไข';
+    return false;
+  }
   if ($('billType').value === BILL_DOCUMENT_TYPES.receipt && !billIssued) {
     $('billStatus').textContent = 'กรุณาออกใบเสร็จก่อนพิมพ์ หรือกดดูตัวอย่าง PDF เพื่อตรวจร่าง';
     return false;
@@ -1747,12 +1755,32 @@ function billCalculate() {
 }
 var billIssued = false;
 function billClearNumber() {
+  if (typeof billRevision !== 'undefined' && billRevision) return;
   if ($('billFileName').value === $('billNumber').value) $('billFileName').value = '';
   $('billNumber').value = '';
   $('billIssueResult').innerHTML = '';
   billIssued = false;
 }
 var billCorrection = null;
+var billRevision = null;
+function billRevisionMode(row) {
+  billRevision = row;
+  $('billRevisionPanel').hidden = !row;
+  ['billSaveHistory','billPrint','billDownload'].forEach(function (id) { $(id).hidden = !!row; });
+  $('billUnsent').checked = false;
+  $('billDate').disabled = $('billType').disabled = !!row;
+  $('billIssue').textContent = row ? 'บันทึกแก้ไขเลขเดิม' : 'ออกและเก็บบิลใน Drive';
+  if (!row) return;
+  $('billNumber').value = row.document_number;
+  $('billFileName').value = row.snapshot.fileName || row.document_number;
+  $('billBook').value = row.snapshot.book || '';
+  $('billReceiptRef').value = row.snapshot.reference || '';
+  $('billNote').value = row.snapshot.note || '';
+  $('billEditNotice').hidden = false;
+  $('billEditNotice').textContent = 'แก้ไข ' + row.document_number + ' · เลขและวันที่เดิม · สร้าง PDF ใหม่ทั้งสองฉบับ เก็บฉบับเก่าใน Drive ลิงก์เดิมจะยังเปิดฉบับเก่า';
+  $('billStatus').textContent = 'ตรวจตัวอย่างก่อนบันทึก · ไม่จองเลขใหม่';
+  billSyncDocument();
+}
 var trialBills = [];
 function billIsTrial(entry) {
   return entry.document_type === 'tax_invoice' && /^TEST-TAX-/.test(entry.document_number);
@@ -1772,6 +1800,7 @@ function billCheckCorrection() {
     $('billNote').value += '\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ ' + source.document_number + ' ลงวันที่ ' + billThaiDate(source.issue_date);
 }
 function billReset() {
+  if (billRevision) billRevisionMode(null);
   $('billPaid').checked = false;
   $('billReceiptRef').value = '';
   billSetCorrection(null);
@@ -1952,7 +1981,12 @@ function billRenderHistory() {
           !centralBills.some(function (doc) { return doc.document_type === 'receipt' && doc.status !== 'void' && doc.snapshot && doc.snapshot.reference === entry.document_number; }))
         links += '<button type="button" class="btn" data-bill-source="' + esc(entry.id) + '" data-bill-type="receipt">สร้างใบเสร็จอ้างอิงเลขนี้</button>';
       if (entry.snapshot && BILL_DOCUMENT_TYPES[entry.document_type] && ['issued','void'].includes(entry.status))
-        links += '<button type="button" class="btn" data-bill-edit="' + esc(entry.id) + '" data-bill-type="' + esc(entry.document_type) + '">แก้ไขบิล</button>';
+        links += '<button type="button" class="btn" data-bill-edit="' + esc(entry.id) + '" data-bill-type="' + esc(entry.document_type) + '">แก้ไขบิล · ออกเลขใหม่</button>';
+      if (entry.status === 'issued' && entry.updated_at && entry.snapshot && entry.customer_file_id && entry.accounting_file_id &&
+          /^(TAX|INV|QT|RC)-\d{6}-\d{4,}$/.test(entry.document_number) &&
+          !entry.snapshot.sentAt && !entry.snapshot.accountingSentAt && !entry.snapshot.postedAt &&
+          !centralBills.some(function (r) { return r.document_type === 'receipt' && r.status !== 'void' && r.snapshot && r.snapshot.reference === entry.document_number; }))
+        links += '<button type="button" class="btn" style="background:#095da6;color:white" data-bill-revise="' + esc(entry.id) + '">แก้ไขเลขเดิม · ยังไม่ส่ง</button>';
       var action = entry.status === 'issued' ? '<button type="button" class="billVoidButton" data-bill-void="' + esc(entry.id) + '">ยกเลิกเอกสาร' + (entry.document_type === 'tax_invoice' ? ' · เก็บต้นฉบับ' : ' · ย้ายไฟล์เข้าถังขยะ') + '</button>' : entry.status === 'void' && entry.document_type !== 'tax_invoice' ? '<button type="button" class="billVoidButton" data-bill-retry="' + esc(entry.id) + '">ตรวจ/ย้ายไฟล์เข้าถังขยะอีกครั้ง</button>' : '';
       var note = entry.status === 'void' ? '<span class="billVoidNote">ยกเลิก: ' + esc(entry.void_reason || '-') + (entry.document_type === 'tax_invoice' ? ' · เก็บไฟล์ต้นฉบับเป็นหลักฐาน' : ' · ไฟล์ที่ย้ายสำเร็จจะอยู่ในถังขยะ Drive') + '</span>' : '';
       return '<div class="billHistoryDocument"><strong>' + esc(label) + ' · ' + esc(entry.document_number || '-') + '</strong><small>' + esc(entry.issue_date || '-') + ' · ' + esc(entry.status === 'issued' ? 'ออกแล้ว' : entry.status === 'void' ? 'ยกเลิก' : 'รอจัดเก็บ') + ' · ' + billMoney(entry.total_amount) + ' ฿</small><div class="billCentralLinks">' + (links || '<span class="muted">ยังไม่มีไฟล์ที่บันทึกสำเร็จ</span>') + '</div>' + note + action + '</div>';
@@ -2047,6 +2081,7 @@ function billSaveHistory() {
   billRenderHistory(); $('billStatus').textContent = 'บันทึกประวัติออกบิลไว้ในเบราว์เซอร์เครื่องนี้แล้ว';
 }
 function billLoadHistory(id) {
+  if (billRevision) billRevisionMode(null);
   var entry = billHistory.find(function (item) { return String(item.id) === String(id); }); if (!entry) return;
   billClearNumber();
   billSetCorrection(entry.correction || null);
@@ -2155,7 +2190,7 @@ async function billPdfForArchive(label, previewOnly) {
   var paper = $('billPaper'), marker = $('billCopyLabel'), oldLabel = marker.textContent, restore = null;
   marker.textContent = label;
   billSyncDocument(); billResizeDescriptions(); billCalculate();
-  if (previewOnly) $('billNumberPrint').textContent = 'ร่าง · ยังไม่ออกเลข';
+  if (previewOnly) $('billNumberPrint').textContent = typeof billRevision !== 'undefined' && billRevision ? billRevision.document_number : 'ร่าง · ยังไม่ออกเลข';
   Array.prototype.forEach.call(paper.querySelectorAll('input'), function (input) { input.setAttribute('value', input.value); });
   Array.prototype.forEach.call(paper.querySelectorAll('textarea'), function (textarea) { textarea.textContent = textarea.value; });
   try {
@@ -2244,10 +2279,12 @@ async function billIssueToDrive() {
     if (!$('billPaid').checked) return rejectBill('กรุณายืนยันว่าได้รับเงินแล้วก่อนออกใบเสร็จ');
     if (!(Number($('billGrand').textContent.replace(/,/g,'')) > 0)) return rejectBill('ยอดรับเงินต้องมากกว่า 0 บาท');
   }
+  var revision = typeof billRevision !== 'undefined' && billRevision;
+  if (revision && !$('billUnsent').checked) return rejectBill('กรุณายืนยันว่ายังไม่ได้ส่งหรือลงบัญชี');
   button.disabled = true;
   $('billIssueResult').innerHTML = '';
   $('billingModal').inert = true;
-  $('billStatus').textContent = 'กำลังจองเลขจากทะเบียนกลาง…';
+  $('billStatus').textContent = revision ? 'กำลังสร้างฉบับแก้ไขเลขเดิม…' : 'กำลังจองเลขจากทะเบียนกลาง…';
   try {
     billCheckCorrection();
     await loadHtml2Pdf();
@@ -2261,6 +2298,28 @@ async function billIssueToDrive() {
         subtotal: Number($('billSubtotal').textContent.replace(/,/g, '')), vatAmount: Number($('billVatAmount').textContent.replace(/,/g, '')),
         total: Number($('billGrand').textContent.replace(/,/g, '')), vatRegisteredConfirmed: $('billVatConfirmed').checked,
     };
+    if (revision) {
+      payload.action = 'reviseUnsent';
+      payload.id = revision.id;
+      payload.version = revision.updated_at;
+      payload.confirmUnsent = true;
+      payload.number = snapshot.number = revision.document_number;
+      snapshot.fileName = snapshot.fileName || payload.number;
+      payload.customerPdf = await billPdfForArchive('ต้นฉบับสำหรับลูกค้า');
+      payload.accountingPdf = await billPdfForArchive('สำเนาสำหรับบัญชี');
+      var saved = (await billPost(payload)).document;
+      if (saved.id !== revision.id || saved.document_number !== payload.number || saved.status !== 'issued' ||
+          !saved.customer_file_id || !saved.accounting_file_id || saved.customer_file_id === revision.customer_file_id ||
+          saved.accounting_file_id === revision.accounting_file_id) throw new Error('ยังยืนยันการแก้ไขไม่ได้ กรุณาตรวจประวัติ');
+      billIssued = true;
+      billRevisionMode(null);
+      billSetCorrection(null);
+      $('billStatus').textContent = 'บันทึกแก้ไข ' + payload.number + ' แล้ว';
+      $('billHistorySearch').value = $('billHistoryType').value = $('billHistoryMonth').value = '';
+      billSwitchTab('history');
+      showIssueFeedback(true, 'แก้ไขเลขเดิมสำเร็จ', payload.number + ' · เปิด PDF ใหม่ได้ในประวัติ');
+      return;
+    }
     var hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
     var key = 'pending-bill:' + Array.from(new Uint8Array(hash)).join('.');
     payload.requestId = sessionStorage.getItem(key) || crypto.randomUUID();
@@ -2293,7 +2352,7 @@ async function billIssueToDrive() {
       showIssueFeedback(true, 'ออกบิลสำเร็จ', 'บันทึกไฟล์แล้ว แต่แสดงผลไม่ครบ กรุณาตรวจประวัติก่อนออกซ้ำ', true);
       return;
     }
-    $('billNumber').value = ''; billSyncDocument();
+    $('billNumber').value = revision ? revision.document_number : ''; billSyncDocument();
     rejectBill(error.message || 'เกิดข้อผิดพลาด กรุณาตรวจประวัติก่อนออกซ้ำ');
   } finally { $('billingModal').inert = false; button.disabled = false; }
 }
@@ -2486,7 +2545,7 @@ $('billItems').addEventListener('click', function (e) { var remove = e.target.cl
 ['billVat', 'billWht'].forEach(function (id) { $(id).addEventListener('change', billCalculate); });
 ['billType', 'billNumber', 'billDate', 'billBook'].forEach(function (id) { $(id).addEventListener('input', billSyncDocument); $(id).addEventListener('change', billSyncDocument); });
 $('billingModal').addEventListener('input', function (e) {
-  if (e.target.id !== 'billPaid' && e.target.id !== 'billFileName' && !e.target.id.startsWith('billHistory')) $('billPaid').checked = false;
+  if (e.target.id !== 'billPaid' && e.target.id !== 'billUnsent' && e.target.id !== 'billFileName' && !e.target.id.startsWith('billHistory')) $('billPaid').checked = false;
   if (billIssued && e.target.id !== 'billFileName' && !e.target.id.startsWith('billHistory')) {
     billClearNumber(); billSyncDocument();
   }
@@ -2508,6 +2567,14 @@ $('billCentralList').addEventListener('click', function (e) {
   if (exportButton) { billExportMonth(exportButton.dataset.exportMonth, exportButton); return; }
   var voidButton = e.target.closest('[data-bill-void], [data-bill-retry]');
   if (voidButton) { billVoidCentral(voidButton.dataset.billVoid || voidButton.dataset.billRetry, !!voidButton.dataset.billRetry); return; }
+  var revise = e.target.closest('[data-bill-revise]');
+  if (revise) {
+    var row = centralBills.find(function (r) { return r.id === revise.dataset.billRevise; });
+    if (!row || row.status !== 'issued' || !row.updated_at || !row.snapshot || !BILL_DOCUMENT_TYPES[row.document_type]) return;
+    billCreateFromCentral(row.id, row.document_type, false);
+    billRevisionMode(row);
+    return;
+  }
   var edit = e.target.closest('[data-bill-edit]');
   if (edit) { billCreateFromCentral(edit.dataset.billEdit, edit.dataset.billType, true); return; }
   var create = e.target.closest('[data-bill-source]');
@@ -2527,6 +2594,7 @@ $('billPreviewClose').onclick = function () { $('billPreviewDialog').close(); };
 $('billPreviewDialog').onclose = function () { clearBillPreview(); if (!$('billingModal').hidden) $('billPreview').focus(); };
 $('billPreviewPage').onclick = function () { this.classList.toggle('zoom'); };
 $('billIssue').onclick = billIssueToDrive;
+$('billRevisionCancel').onclick = function () { billReset(); billSwitchTab('history'); };
 $('billPrint').onclick = function () { if (!billReadyToPrint()) return; billSyncDocument(); billCalculate(); var restore = billFitPaperToA4($('billPaper')); window.addEventListener('afterprint', function () { restore(); }, { once: true }); window.print(); };
 document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastLoad > 300000) load(true); });
 setInterval(function () { if (!document.hidden && Date.now() - lastLoad > 300000) load(true); }, 60000);
