@@ -50,7 +50,7 @@ function validateDocument(input, reservation = false) {
   const issueDate = String(input.date || "").trim();
   try { archivePath(number, issueDate, "ลูกค้า"); }
   catch { throw Object.assign(new Error("เลขที่หรือวันที่เอกสารไม่ถูกต้อง"), { status: 400 }); }
-  const type = { "ใบแจ้งหนี้": "invoice", "ใบเสนอราคา": "quote", "ใบเสร็จรับเงิน / ใบกำกับภาษี": "tax_invoice" }[input.type];
+  const type = { "ใบแจ้งหนี้": "invoice", "ใบเสนอราคา": "quote", "ใบเสร็จรับเงิน": "receipt", "ใบเสร็จรับเงิน / ใบกำกับภาษี": "tax_invoice" }[input.type];
   if (!type) throw Object.assign(new Error("ประเภทเอกสารไม่ถูกต้อง"), { status: 400 });
   if (type === "tax_invoice" && (!input.vatRegisteredConfirmed || !/^\d{13}$/.test(String(input.snapshot?.profile?.tax || "").replace(/\D/g, ""))))
     throw Object.assign(new Error("ต้องยืนยันสถานะ VAT และเลขผู้เสียภาษีก่อนออกใบกำกับภาษี"), { status: 400 });
@@ -60,6 +60,9 @@ function validateDocument(input, reservation = false) {
   const customerName = String(input.snapshot?.clientName || "").trim();
   if (!customerName || customerName.length > 500) throw Object.assign(new Error("กรุณากรอกชื่อลูกค้า"), { status: 400 });
   const subtotal = Number(input.subtotal), vat = Number(input.vatAmount), total = Number(input.total);
+  if (type === 'receipt' && (input.snapshot.paymentConfirmed !== true || total <= 0 ||
+      input.snapshot.date !== issueDate || input.snapshot.type !== input.type || input.snapshot.profile?.signature))
+    throw Object.assign(new Error('กรุณายืนยันการรับเงินจริงและตรวจยอดใบเสร็จ'), { status: 400 });
   if (![subtotal, vat, total].every(n => Number.isFinite(n) && n >= 0 && n <= 100_000_000))
     throw Object.assign(new Error("ยอดเงินไม่ถูกต้อง"), { status: 400 });
   const customerPdf = reservation ? null : decodePdf(input.customerPdf);
@@ -102,7 +105,7 @@ function conflict(message) {
 
 async function reserveNumber(input, request) {
   const doc = validateDocument({...input, number:'PENDING'}, true);
-  const prefix = {invoice:'INV', quote:'QT', tax_invoice:'TAX'}[doc.type] + '-' + doc.issueDate.slice(0,7).replace('-','') + '-';
+  const prefix = {invoice:'INV', quote:'QT', receipt:'RC', tax_invoice:'TAX'}[doc.type] + '-' + doc.issueDate.slice(0,7).replace('-','') + '-';
   const id = input.requestId;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id) ||
       input.snapshot.date !== doc.issueDate || input.snapshot.type !== input.type)

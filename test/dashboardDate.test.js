@@ -201,8 +201,10 @@ test("Dashboard provides invoice PDF export with an editable short LINE OA filen
   assert.match(source, /data-bill=/);
   assert.match(source, /id="billSettingsPanel"/);
   assert.match(source, /id="billLogoInput"[^>]*type="file"/);
-  assert.match(source, /id="billSignatureInput"[^>]*type="file"/);
-  assert.match(source, /id="billSignature"/);
+  assert.doesNotMatch(source, /id="billSignatureInput"/);
+  assert.match(source, /class="line billSignatureLine"/);
+  assert.match(source, /billSetImage\('billSignature', null, ''\)/);
+  assert.doesNotMatch(source, /signature: billProfile\.signature/);
   assert.match(source, /class="billDel"[^>]*>ลบรายการ<\/button>/);
   assert.ok(pdfLibrary.size > 500_000, "the PDF library is self-hosted so export does not depend on a third-party CDN");
   assert.match(source, /script\.src = '\/assets\/rental-document-engine\.js'/);

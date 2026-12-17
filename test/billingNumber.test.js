@@ -22,6 +22,29 @@ function registry(rows=[]) {
     return rows.filter(r=>pattern.test(r.document_number)).sort((a,b)=>b.document_number.localeCompare(a.document_number)).slice(0,1);
   };
 }
+test('receipts require confirmed payment, use their own monthly sequence and leave TAX 0007 intact',async()=>{
+  const tax={document_number:'TAX-202612-0007',status:'issued'};
+  const rows=[tax], db=registry(rows);
+  function receipt(date) {
+    const doc=input('ใบเสร็จรับเงิน',date);
+    Object.assign(doc.snapshot,{clientTax:'',clientAddress:'',paymentConfirmed:true,vat:false});
+    return {...doc,vatRegisteredConfirmed:false,vatAmount:0,total:100};
+  }
+  const unconfirmed=receipt();
+  unconfirmed.snapshot.paymentConfirmed=false;
+  await assert.rejects(reserveNumber(unconfirmed,db),{status:400});
+  await assert.rejects(reserveNumber({...receipt(),total:0},db),{status:400});
+  const first=receipt();
+  first.snapshot.reference=tax.document_number;
+  const saved=await reserveNumber(first,db);
+  assert.equal(saved.document_number,'RC-202612-0001');
+  assert.equal(saved.snapshot.reference,'TAX-202612-0007');
+  assert.equal((await reserveNumber(first,db)).document_number,saved.document_number);
+  assert.equal((await reserveNumber(receipt(),db)).document_number,'RC-202612-0002');
+  assert.equal((await reserveNumber(receipt('2027-01-01'),db)).document_number,'RC-202701-0001');
+  assert.equal((await reserveNumber(input(types[2]),db)).document_number,'TAX-202612-0008');
+  assert.deepEqual(tax,{document_number:'TAX-202612-0007',status:'issued'});
+});
 test('monthly counters are independent, ignore legacy formats, never recycle void numbers',async()=>{
   const db=registry([{document_number:'QT-202612-ZZZZ'}]);
   for(const [i,prefix] of ['QT','INV','TAX'].entries()){

@@ -98,6 +98,25 @@ test('type changes sync generated numbers, preserve custom fields and clear old 
   assert.equal($('billStatus').textContent, '');
 });
 
+test('receipt uses its own prefix, shows the source and requires issuance before download', () => {
+  const fields = {}, $ = id => fields[id] ||= { value:'' };
+  const ctx = {$, billIssued:false, billThaiDate:x=>x};
+  vm.runInNewContext(html.slice(html.indexOf('var BILL_DOCUMENT_TYPES ='),html.indexOf('function billCreateFromCentral')),ctx);
+  vm.runInNewContext(html.slice(html.indexOf('function billSyncDocument()'),html.indexOf('function billTypeChanged()')),ctx);
+  $('billType').value = 'ใบเสร็จรับเงิน';
+  $('billDate').value = '2026-12-17';
+  $('billReceiptRef').value = 'TAX-202612-0007';
+  ctx.billSyncDocument();
+  assert.equal($('billNumber').placeholder,'RC-202612-####');
+  assert.match($('billReceiptText').textContent,/ไม่ใช่ใบกำกับภาษี.*TAX-202612-0007/);
+  assert.equal(ctx.billReadyToPrint(),false);
+  ctx.billIssued=true;
+  assert.equal(ctx.billReadyToPrint(),true);
+  $('billType').value = 'ใบแจ้งหนี้';
+  ctx.billSyncDocument();
+  assert.equal($('billReceiptText').hidden,true);
+  assert.equal($('billNumber').placeholder,'INV-202612-####');
+});
 test('tax references are visible, complete and required for print, download and archive', () => {
   const fields = {};
   const $ = key => fields[key] ||= { value: '', focus() {} };
