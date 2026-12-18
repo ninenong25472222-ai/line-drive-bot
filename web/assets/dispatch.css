@@ -1,0 +1,156 @@
+/* Screen only: no changes to printed forms or archived PDFs. */
+:root{--navy:#102a4c;--blue:#105ccf;--mut:#526680;--line:#dce5ef;--ink:#112c4b;--brand:#105ccf;--orange:#b54805}
+body{background:#f4f7fb;color:var(--ink);font-size:16px}
+.app{max-width:1390px;padding:0 26px 60px 224px}
+.deskIcon{display:inline-block;width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.top{background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:16px 0;display:flex;align-items:center;justify-content:space-between}
+.top .brandName{color:var(--navy);font-size:21px;line-height:1.22;letter-spacing:-.45px}
+.top #upd{color:var(--mut);font-size:12px}
+.top .brandLogo{width:42px;height:42px}
+.top .topActions{display:flex;gap:8px;margin:0;width:auto;flex:none}
+.top #rf,.top #deskNew,#deskNav button,#deskRange button,#deskFind button,#deskReset,.deskActions button,.quickOps a,.quickOps button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:10px;font-weight:600;background:white;color:var(--ink);min-height:44px;padding:8px 14px;box-shadow:none;cursor:pointer}
+.top #rf{padding:0;width:44px;border:1px solid var(--line)}
+.top #deskNew,.deskActions #bookingBtn{background:var(--blue);color:white}
+#deskNav{position:fixed;z-index:8;top:0;bottom:0;left:0;width:194px;background:var(--navy);display:flex;flex-direction:column;padding:34px 14px;gap:8px;overflow:auto}
+#deskNav:before{content:'JIRAPORN';font:bold italic 20px Arial;letter-spacing:1.7px;color:white;border-left:5px solid #ff943d;padding-left:10px;margin:0 8px 34px}
+#deskNav button{color:#c3d6ef;background:none;justify-content:flex-start;gap:15px;min-height:52px}
+#deskNav button[aria-current=page]{background:#205698;color:white}
+#deskNav button:hover{color:white;background:#244a78}
+#nav-menu{margin-top:auto}
+#main:is([data-desk=menu],[data-desk=docs])>:not(#deskTools,#deskNav),#main[data-desk=calendar] :is(#deskRange,#deskNumbers),#main[data-desk=home] #calendar,#main:not([data-desk=calendar]) .row2:has(#calbtn):not(:has(#dayChip:not([hidden]))){display:none}
+.deskHeading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:20px 0 13px}
+.deskHeading h2,#deskTools h2{font-size:27px;letter-spacing:-.5px;font-weight:700;margin:0}
+#deskDate{font-size:15px;color:var(--mut)}
+#deskRange{display:flex;align-items:center;gap:4px;position:relative}
+#deskRange button{background:none;font-size:15px}
+#deskRange button[aria-pressed=true]{background:var(--navy);color:#fff}
+#deskRange #deskNext,#deskRange #deskPrev{border:1px solid var(--line);background:#fff;padding:0 10px}
+#deskDateInput{position:absolute;left:55%;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+#deskNumbers{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0;overflow:hidden;border-radius:14px;border:1px solid var(--line);background:white}
+#deskNumbers button{--accent:var(--blue);--pale:#e7f1ff;display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;color:var(--ink);font-weight:600;background:white;border:0;min-height:78px;padding:12px 20px;text-align:left}
+#deskNumbers button+button{border-left:1px solid var(--line)}
+#deskNumbers #num-back{--accent:var(--orange);--pale:#fff1df}
+#deskNumbers #num-fleet{--accent:#097765;--pale:#def6ee}
+#deskNumbers button[aria-pressed=true]{box-shadow:inset 0 -4px var(--accent);background:var(--pale)}
+#deskNumbers svg{background:var(--pale);color:var(--accent);width:40px;height:40px;padding:9px;border-radius:50%}
+#deskNumbers b{font:700 28px Arial;color:var(--accent)}
+#deskFind{display:flex;gap:8px}
+#deskFind label{position:relative;flex:1;min-width:0}
+#deskFind label svg{position:absolute;left:13px;top:12px;color:#617790}
+#deskFind #q{width:100%;padding-left:44px;min-height:46px;font-size:16px;background:white;border-color:var(--line);border-radius:10px}
+#deskFind button{border:1px solid var(--line)}
+#deskFind button:is(.applied,[aria-expanded=true]){color:var(--blue);border-color:var(--blue)}
+#deskFilterPanel{display:flex;flex-wrap:wrap;position:static;background:white;border:1px solid var(--line);box-shadow:none;margin:8px 0;gap:8px}
+#deskFilterPanel>*{flex:auto;min-width:0}
+#deskFilterPanel details[open]{flex-basis:100%}
+#deskReset{color:var(--blue)}
+#deskQueue{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;gap:4px;font-size:15px}
+#deskQueue label{display:flex;align-items:center;color:var(--mut);font-size:14px;min-height:36px;white-space:nowrap}
+#showFinished{width:17px;height:17px;accent-color:var(--blue);margin-right:7px}
+#deskCount{font-weight:600}
+
+#main[data-desk=home] #mainColumns{display:block}
+#main .day,#main #calendar{border:1px solid var(--line);background:white;border-radius:15px;box-shadow:none;overflow:hidden}
+#main .day{margin:0 0 15px}
+#main .dh{background:#e8eff8;color:#283e5b;padding:10px 16px;font-size:14px;position:static}
+#main .card{border:0;border-radius:0;box-shadow:none;margin:0;background:white}
+#main .card+.card{border-top:1px solid var(--line)}
+#main .cardHead{display:flex;align-items:center}
+#main .card .sum{display:flex;flex:1;gap:17px;padding:17px;min-width:0;background:none;align-items:flex-start}
+#main .card .tm{font:700 22px/1.25 Arial;color:var(--navy);width:60px;flex:none}
+#main .card .mn{min-width:0;overflow-wrap:anywhere}
+#main .card .tag{font-size:13px;background:#e2eeff;color:#104fab}
+#main .card.r .tag{background:#fff0df;color:#a33e04}
+#main .card .name{font-size:18px;margin-top:5px}
+#main .card .meta{font-size:15px;line-height:1.55;color:var(--mut);white-space:normal}
+#main .card .bar{display:none}
+#main .nextJob{background:#f5faff;box-shadow:inset 4px 0 var(--blue)}
+#main .closedJob{background:#f8fafc}
+[data-clock]{font-size:13px;font-weight:600;color:#1458b7;margin-left:6px}
+[data-clock].late{color:#bc381c}
+.deskPlate{margin-left:6px;background:#fff;border:1px solid #889fb9;border-radius:5px;padding:0 5px;color:var(--navy);display:inline-block}
+#main .card .quickOps{display:flex;gap:7px;padding:0 15px 0 0;flex:none;flex-wrap:wrap;background:none;border:0}
+#main .card .quickOps:empty{display:none}
+#main .quickOps :is(a,button){min-height:44px;min-width:44px;padding:8px;background:#eaf2fd;color:#164d90;flex:none;font-size:15px}
+#main .quickOps button:not([id]){background:var(--blue);color:white;padding:8px 13px}
+#main .card.r .quickOps button:not([id]){background:#b54604}
+#main .dangerActions .opCancel{color:#a21c22;background:#fff4f3;border:1px solid #ffc6bf;border-radius:10px;padding:10px}
+#main .cd{min-height:78px;padding:3px 0}
+#main .calDots{display:flex;justify-content:center;gap:2px;height:20px}
+#main .calDots em{font:700 12px/19px Arial;background:#e7f2ff;color:#1056b5;border-radius:4px;min-width:16px}
+#main .calDots em+em{background:#ffedd5;color:#a03c00}
+.calLegend b{color:#125fc4}
+.calLegend b+b{color:#ae4100}
+#deskTools{padding-top:25px}
+.deskActions{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:20px 0 32px}
+.deskActions button{border:1px solid var(--line);min-height:70px;font-size:17px}
+#deskOther{background:none;border:0;color:inherit}
+#deskMore .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+#deskMore #driveStorage{max-width:520px;margin-top:20px}
+.app:has(#main[hidden]) .topActions{display:none}
+#dataUnlockModal{background:#102a4c}
+#dataUnlockModal input{font-size:17px}
+:focus-visible{outline:3px solid #3496ff;outline-offset:2px}
+@media(min-width:1000px){
+#main[data-desk=calendar] #mainColumns:not(.timelineMode){display:grid;grid-template-columns:41% minmax(0,1fr);gap:18px}
+}
+@media(max-width:1150px){
+#deskNav{width:90px;padding:24px 6px}
+#deskNav:before{display:none}
+#deskNav button{flex-direction:column;gap:3px;justify-content:center;font-size:14px;padding:9px 1px}
+.app{padding:0 18px 48px 108px}
+#deskNumbers button{padding:12px;gap:6px}
+}
+@media screen{
+#main[data-desk=calendar] .cardHead{display:block}
+#main[data-desk=calendar] .card .quickOps{padding:0 10px 12px 14px;justify-content:flex-end}
+}
+@media(max-width:759px){
+.app{padding:0 12px calc(96px + env(safe-area-inset-bottom))}
+#deskNav{flex-direction:row;inset:auto 0 0;width:100%;padding:5px 4px calc(5px + env(safe-area-inset-bottom));gap:2px}
+#deskNav button{margin:0;flex:1;font-size:13px;min-width:0;padding:6px 0}
+.top{padding:12px 0;gap:5px;flex-wrap:nowrap}
+.top .brandName{font-size:16px}
+.top .brandLogo{width:34px;height:34px}
+.top #deskNew{padding:6px 9px;font-size:14px;gap:3px}
+.top #upd{font-size:11px}
+.deskHeading{margin:14px 0 7px}
+.deskHeading h2,#deskTools h2{font-size:22px}
+#deskDate{font-size:13px}
+#deskRange{justify-content:space-between;gap:1px}
+#deskRange button{padding:6px;font-size:14px;gap:3px}
+#deskRange #deskPrev,#deskRange #deskNext{padding:4px}
+#deskNumbers{margin:10px 0}
+#deskNumbers button{grid-template-columns:auto auto;gap:1px 4px;justify-content:center;font-size:14px;padding:8px 1px}
+#deskNumbers b{grid-column:1/3;text-align:center;font-size:25px}
+#deskNumbers svg{width:25px;height:25px;padding:4px}
+#deskFind button{font-size:14px;padding:6px 9px;gap:4px}
+#deskQueue{margin:8px 0 4px;font-size:14px}
+#main .cardHead{display:block}
+#main .card .sum{width:100%;padding:14px 11px 10px;gap:9px}
+#main .card .tm{font-size:19px;width:53px}
+#main .card .quickOps{padding:0 10px 12px;justify-content:flex-end}
+#main .card .name{font-size:17px}
+#main #calendar{padding:9px}
+.deskActions{grid-template-columns:1fr}
+.deskActions button{justify-content:flex-start;min-height:58px}
+}
+.top #carsBtn{display:none}
+#main .dh .muted{color:#435772;opacity:1}
+#main .dangerActions{flex-wrap:wrap;gap:12px;justify-content:space-between}
+#deskSearchAll{background:none;border:0;color:var(--blue);min-height:44px;text-decoration:underline}
+#docActions button{text-align:left;justify-content:flex-start;gap:15px;padding:20px 16px}
+#docActions svg{width:28px;height:28px}
+#docActions small{font-size:14px;display:block;font-weight:400;margin-top:4px;color:#4b6180}
+#docActions #bookingBtn small{color:white}
+#deskMore .stats>*{background:white;box-shadow:none;border:1px solid var(--line);border-radius:12px}
+#deskMore .stats b{color:var(--navy)}
+#deskMore .stats button{width:100%;cursor:pointer}
+.modalBg .modal{border-radius:16px;background:white;color:#112c4b}
+.modalBg .modalHead{border-bottom:1px solid var(--line);padding-bottom:12px}
+.modalBg .modalHead h2{color:var(--navy);font-size:20px}
+.modalBg .modalHead .btn,.modalBg .modalFoot button,.billingTabs button{min-height:44px;border-radius:10px}
+.modalBg .modalFoot .save,.billingTabs button.on{background:var(--blue);color:white}
+#dataUnlockTitle:before{content:'JIRAPORN CAR RENT';display:block;font:bold 13px Arial;letter-spacing:2px;color:var(--blue);margin-bottom:12px}
+@media(max-width:759px){.modalBg :is(input:not([type=checkbox]),select,textarea){font-size:16px}}
+@media(max-width:370px){#deskPick svg,.top .brandLogo{display:none}#deskRange button{font-size:13px}}

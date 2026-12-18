@@ -404,6 +404,8 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 .billWorkflow{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:600px){.billWorkflow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<link rel="stylesheet" href="/assets/dispatch.css?v=1" media="screen">
+<style media="print">#deskNav,#deskStart,#deskTools,#deskFind,#deskQueue,#deskSearchAll,#deskNew{display:none!important}</style>
 </head>
 <body>
 <dialog id="issueFeedback" aria-labelledby="issueTitle" aria-describedby="issueDetail">
@@ -442,7 +444,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 <div class="modalBg" id="dataUnlockModal" hidden>
   <form class="modal dataUnlockModal" id="dataUnlockForm" role="dialog" aria-modal="true" aria-labelledby="dataUnlockTitle">
     <div class="modalHead"><h2 id="dataUnlockTitle">ยืนยันรหัสผู้ดูแล</h2></div>
-    <p class="muted" id="dataUnlockMessage">กรอกรหัสผู้ดูแลเพื่อเปิดดูข้อมูลลูกค้า ระบบจะจำรหัสไว้เฉพาะ session ของแท็บนี้</p>
+    <p class="muted" id="dataUnlockMessage">กรอกรหัสเพื่อดูข้อมูลลูกค้า ระบบจะจำรหัสไว้เฉพาะแท็บนี้จนกว่าจะปิด</p>
     <label class="lifecycleCodeLabel">รหัสผู้ดูแล<input class="ctl" id="dataUnlockCode" type="password" inputmode="numeric" autocomplete="current-password" required></label>
     <div class="muted" id="dataUnlockError" role="alert"></div>
     <div class="modalFoot"><button class="btn save" id="dataUnlockSubmit" type="submit">เปิดดูข้อมูล</button></div>
@@ -797,6 +799,7 @@ function events(list) {
       if (inRental || r._p === view.day || r._r === view.day) {
         var type = r._p === view.day ? 'p' : (r._r === view.day ? 'r' : 's');
         out.push({ r: r, t: type, d: view.day, tm: type === 'r' ? r._rt : r._pt });
+        if (type === 'p' && r._r === view.day) out.push({ r:r, t:'r', d:view.day, tm:r._rt });
       }
     });
     return out;
@@ -832,6 +835,7 @@ function fillBookingMonths(today, target) {
 function inPeriod(e, today) {
   if (view.day) return e.d === view.day;
   var p = $('bookingMonth').value || $('period').value;
+  if (p === 'single' && window.dispatchDesk) return e.d === dispatchDesk.date();
   if (!e.d) return p === 'all' || p === 'upcoming';
   if (isBookingMonth(p)) return e.d.slice(0, 7) === p;
   if (p === 'all') return true;
@@ -923,6 +927,7 @@ function render() {
   // ชิปวันที่เลือก
   $('dayChip').hidden = !view.day;
   if (view.day) $('dayChip').textContent = 'แสดงเฉพาะ ' + thaiDate(view.day, { day: 'numeric', month: 'long' }) + '  ✕';
+  if (window.dispatchDesk) ev = dispatchDesk.plan(ev, list, today);
   // รายการ
   var html = '', shown = 0, i = 0;
   while (i < ev.length && shown < LIMIT) {
@@ -936,6 +941,7 @@ function render() {
   if (i < ev.length) html += '<button class="btn more" type="button" data-more="1">แสดงเพิ่ม (เหลือ ' + (ev.length - i) + ' งาน)</button>';
   if (!ev.length) html = '<div class="empty">ไม่มีงานในช่วงนี้<br><span class="muted">ลองเปลี่ยนช่วงเวลา หรือล้างคำค้นหา</span></div>';
   $('list').innerHTML = html;
+  if (window.dispatchDesk) dispatchDesk.decorate(ev);
 }
 
 /* ====== ปฏิทิน ====== */
@@ -971,6 +977,7 @@ function renderCal() {
     h += '<div class="calWeek"><div class="calDays">' + daysHtml + '</div></div>';
   }
   $('calgrid').innerHTML = h;
+  if (window.dispatchDesk) dispatchDesk.calendar(days);
   renderCalTimeline(list, y, m, n, monthStart, monthEnd);
   renderCalDayDetails(list);
   var timelineMode = view.calMode === 'timeline';
@@ -1054,6 +1061,7 @@ async function loadCalendarFleet() {
     var result = await response.json();
     calendarFleet = Array.isArray(result) ? result : (Array.isArray(result.cars) ? result.cars : []);
     calendarFleetLoaded = true;
+    if (window.dispatchDesk && !$('main').hidden && editToken()) dispatchDesk.plates();
     if (!$('calendar').hidden) renderCal();
   } catch (error) {
     // Keep the calendar usable from booking data if the car list endpoint is unavailable.
@@ -2603,6 +2611,7 @@ $('today').textContent = 'วันนี้ ' + thaiDate(todayISO());
 billRenderHistory();
 load();
 </script>
+<script src="/assets/dispatch.js?v=1"></script>
 <script src="/booking-workspace.js?v=20261215-result" defer></script>
 <script src="/assets/bill-ocr.js?v=20261118-1" defer></script>
 </body>
