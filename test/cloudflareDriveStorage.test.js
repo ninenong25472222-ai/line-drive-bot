@@ -15,9 +15,24 @@ function route(fetchMock) {
     options: () => new Response(null, { status: 204 }),
     forward: async (response) => new Response(await response.text(), { status: response.status }),
   };
-  vm.runInNewContext(source, context);
+  const shared = fs.readFileSync(require.resolve("../functions/_shared.js"), "utf8").replace(/^export /gm, "");
+  vm.runInNewContext(shared + "\n" + source, Object.assign(context, { Response, setTimeout: fn => fn() }));
   return context.onRequest;
 }
+
+test("retries only Render wake failures and stops on authentication errors", async () => {
+  const methods = [];
+  const response = await route(async (_, init) => {
+    methods.push(init.method);
+    return methods.length === 1
+      ? new Response(null, { status: 503, headers: { "x-render-routing": "hibernate-wake-error" } })
+      : Response.json({}, { status: 403 });
+  })({ request: new Request("https://example.pages.dev/api/drive-storage", {
+    headers: { "x-booking-edit-token": "test-pin" }
+  }), env: {} });
+  assert.equal(response.status, 403);
+  assert.deepEqual(methods, ["GET", "GET"]);
+});
 
 test("Cloudflare storage route requires a PIN before contacting the bot", async () => {
   let contacted = false;

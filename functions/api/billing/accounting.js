@@ -1,4 +1,4 @@
-import { adminToken, json, options } from "../../_shared.js";
+import { adminToken, json, options, renderRead } from "../../_shared.js";
 
 export async function onRequest({ request, env }) {
   if (request.method === "OPTIONS") return options();
@@ -8,9 +8,7 @@ export async function onRequest({ request, env }) {
   const month = new URL(request.url).searchParams.get("month") || "";
   const base = String(env.RENDER_BOT_URL || "https://line-drive-bot-1.onrender.com").replace(/\/$/, "");
   try {
-    const r = await fetch(base + "/admin/billing/accounting?month=" + encodeURIComponent(month), {
-      headers: { "x-booking-edit-token": token }, signal: AbortSignal.timeout(110000)
-    });
+    const r = await renderRead(base + "/admin/billing/accounting?month=" + encodeURIComponent(month), token, 110000);
     const type = r.headers.get("content-type") || "";
     if (!r.ok && type.includes("application/json")) return json(await r.json(), r.status);
     if (!r.ok || !type.includes("application/pdf")) throw new Error();

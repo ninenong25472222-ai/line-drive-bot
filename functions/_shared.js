@@ -41,3 +41,21 @@ export async function forward(response) {
 export function adminToken(request) {
   return String(request.headers.get("x-booking-edit-token") || "").trim().slice(0, 200);
 }
+
+// Only reads can be replayed. Render can take longer than 50s to wake.
+export async function renderRead(url, token, timeoutMs = 85000) {
+  const deadline = Date.now() + timeoutMs;
+  for (const wait of [0, 4000, 12000, 20000]) {
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const response = await fetch(url, {
+      method: "GET", headers: { "x-booking-edit-token": token },
+      redirect: "error", signal: AbortSignal.timeout(remaining)
+    });
+    if (response.status !== 503 || response.headers.get("x-render-routing") !== "hibernate-wake-error")
+      return response;
+    await response.body?.cancel();
+  }
+  return json({ error: "Render ยังเริ่มทำงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" }, 503);
+}

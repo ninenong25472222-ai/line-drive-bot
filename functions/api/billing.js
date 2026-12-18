@@ -1,4 +1,4 @@
-import { adminToken, forward, json, options } from "../_shared.js";
+import { adminToken, forward, json, options, renderRead } from "../_shared.js";
 
 export async function onRequest(context) {
   const { request } = context;
@@ -8,7 +8,7 @@ export async function onRequest(context) {
   if (!token) return json({ error: "กรุณายืนยันรหัสผู้ดูแล" }, 403);
   const botUrl = String(context.env.RENDER_BOT_URL || "https://line-drive-bot-1.onrender.com").replace(/\/$/, "");
   try {
-    const response = await fetch(`${botUrl}/admin/billing`, {
+    const response = request.method === "GET" ? await renderRead(`${botUrl}/admin/billing`, token) : await fetch(`${botUrl}/admin/billing`, {
       method: request.method,
       headers: { "x-booking-edit-token": token, ...(request.method === "POST" ? { "content-type": "application/json" } : {}) },
       body: request.method === "POST" ? await request.text() : undefined,
