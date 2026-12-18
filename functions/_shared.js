@@ -51,8 +51,9 @@ export async function renderRead(url, token, timeoutMs = 85000) {
     if (remaining <= 0) break;
     const response = await fetch(url, {
       method: "GET", headers: { "x-booking-edit-token": token },
-      redirect: "error", signal: AbortSignal.timeout(remaining)
+      redirect: "manual", signal: AbortSignal.timeout(remaining)
     });
+    if (response.status >= 300 && response.status < 400) throw new Error("Unexpected redirect");
     if (response.status !== 503 || response.headers.get("x-render-routing") !== "hibernate-wake-error")
       return response;
     await response.body?.cancel();
