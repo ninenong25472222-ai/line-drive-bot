@@ -1779,6 +1779,8 @@ function billRevisionMode(row) {
   $('billDate').disabled = $('billType').disabled = !!row;
   $('billIssue').textContent = row ? 'บันทึกแก้ไขเลขเดิม' : 'ออกและเก็บบิลใน Drive';
   if (!row) return;
+  // The shared copy-to-new form starts with today; a revision must not.
+  $('billDate').value = row.issue_date;
   $('billNumber').value = row.document_number;
   $('billFileName').value = row.snapshot.fileName || row.document_number;
   $('billBook').value = row.snapshot.book || '';
@@ -2324,6 +2326,8 @@ async function billIssueToDrive() {
     if (!(Number($('billGrand').textContent.replace(/,/g,'')) > 0)) return rejectBill('ยอดรับเงินต้องมากกว่า 0 บาท');
   }
   var revision = typeof billRevision !== 'undefined' && billRevision;
+  if (revision && ($('billDate').value !== revision.issue_date || $('billNumber').value !== revision.document_number))
+    return rejectBill('เลขหรือวันที่ไม่ตรงกับบิลเดิม กรุณาเปิดรายการจากประวัติอีกครั้ง');
   if (revision && !$('billUnsent').checked) return rejectBill('กรุณายืนยันว่ายังไม่ได้ส่งหรือลงบัญชี');
   button.disabled = true;
   $('billIssueResult').innerHTML = '';
