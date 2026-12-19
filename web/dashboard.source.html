@@ -1836,6 +1836,42 @@ function openBilling(id) {
   $('billingModal').hidden = false;
 }
 function closeBilling() { $('billingModal').hidden = true; }
+// Keep both printed copies at full resolution. Resize only the separate
+// history snapshot, leaving space for the assigned number and file name.
+async function billFitHistoryLogo(snapshot) {
+  if (JSON.stringify(snapshot).length <= 299900) return;
+  var profile = snapshot.profile || {};
+  var compact = Object.assign({}, profile, {logo:''});
+  var available = 299900 - JSON.stringify(Object.assign({}, snapshot, {profile:compact})).length;
+  if (available < 1 || !/^data:image\//i.test(profile.logo || '')) {
+    throw new Error('ข้อความในบิลยาวเกินกำหนด กรุณาตรวจรายการ ที่อยู่ และหมายเหตุ');
+  }
+  var image = new Image();
+  image.src = profile.logo;
+  try { await image.decode(); }
+  catch (e) { throw new Error('อ่านโลโก้ไม่ได้ กรุณาเลือกรูป PNG หรือ JPG ใหม่ในตั้งค่าบริษัท'); }
+  var canvas = document.createElement('canvas');
+  for (var edge of [448, 320, 224, 160]) {
+    var scale = Math.min(1, edge / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    var logo = canvas.toDataURL('image/png');
+    if (logo.length > available) {
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      logo = canvas.toDataURL('image/jpeg', 0.92);
+    }
+    if (logo.startsWith('data:image/') && logo.length <= available) {
+      compact.logo = logo;
+      snapshot.profile = compact;
+      return;
+    }
+  }
+  throw new Error('ข้อมูลบิลยังใหญ่เกินกำหนด กรุณาลดขนาดโลโก้หรือตรวจข้อความในบิล');
+}
 function billSnapshot() {
   return { ...($('billType').value === BILL_DOCUMENT_TYPES.receipt ? {paymentConfirmed:$('billPaid').checked, reference:$('billReceiptRef').value} : {}), id: Date.now(), number: $('billNumber').value.trim(), date: $('billDate').value, type: $('billType').value, fileName: billShortName($('billFileName').value), clientName: $('billClientName').value.trim(), clientAddress: $('billClientAddress').value, clientTax: $('billClientTax').value, vat: $('billVat').checked, wht: $('billWht').checked, note: $('billNote').value, items: billItemsValue(), profile: { name: $('billCompanyName').value, address: $('billCompanyAddress').value, phone: $('billCompanyPhone').value, tax: $('billCompanyTax').value, logo: billProfile.logo || '', signature: '' }, total: $('billGrand').textContent };
 }
@@ -2302,6 +2338,7 @@ async function billIssueToDrive() {
     delete snapshot.id;
     snapshot.number = '';
     if (!$('billFileName').value.trim()) snapshot.fileName = '';
+    if (JSON.stringify(snapshot).length > 299900) await billFitHistoryLogo(snapshot);
     var payload = {date:snapshot.date, type:snapshot.type, snapshot:snapshot, bookingId:billBookingId,
         subtotal: Number($('billSubtotal').textContent.replace(/,/g, '')), vatAmount: Number($('billVatAmount').textContent.replace(/,/g, '')),
         total: Number($('billGrand').textContent.replace(/,/g, '')), vatRegisteredConfirmed: $('billVatConfirmed').checked,
