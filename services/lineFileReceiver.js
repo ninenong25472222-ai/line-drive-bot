@@ -1,7 +1,6 @@
 "use strict";
 
-// Only retain IDs, never file data. Supabase coordinates different instances;
-// the local guard also covers simultaneous retries during a database outage.
+// Only retain IDs, never file data. Supabase coordinates different instances.
 function createFileReceiver({ claimLineEvent, finishLineEvent, handleEvent }) {
     const pending = new Map();
     const completed = new Map();
@@ -10,14 +9,15 @@ function createFileReceiver({ claimLineEvent, finishLineEvent, handleEvent }) {
         let tracked = false;
         try {
             const receipt = await claimLineEvent({
-                eventId, messageId: event.message.id, fileName: event.message.fileName
+                eventId, messageId: "v1:" + event.source.groupId + ":" + event.message.id, fileName: event.message.fileName
             });
+            if (!receipt.tracked) return false;
             if (!receipt.claimed) return true;
             tracked = receipt.tracked;
         } catch (error) {
             console.error("LINE_EVENT_RECEIPT_CLAIM_FAILED", error?.response?.status || "unavailable");
             // Never replay an unverified prior upload on a different instance.
-            if (event.deliveryContext?.isRedelivery) return false;
+            return false;
         }
 
         let result = "retry";
@@ -52,4 +52,34 @@ function createFileReceiver({ claimLineEvent, finishLineEvent, handleEvent }) {
     };
 }
 
-module.exports = { createFileReceiver };
+function recoverySweep(pendingFiles, receive, allowed) {
+    let running = false;
+    let ready = false;
+    return async () => {
+        if (running) return;
+        running = true;
+        try {
+            const rows = await pendingFiles();
+            if (!ready) console.log("LINE_RECOVERY_READY");
+            ready = true;
+            for (const row of rows) {
+                const match = /^v1:(C[0-9a-f]{32}):(\d+)$/.exec(row.message_id);
+                if (!match) continue;
+                const event = {
+                    type: "message", source: { type: "group", groupId: match[1] },
+                    message: { type: "file", id: match[2], fileName: row.file_name },
+                    webhookEventId: row.event_id, deliveryContext: { isRedelivery: true },
+                    recoveryAttempts: row.attempts
+                };
+                if (allowed(event)) await receive(event);
+            }
+            if (rows.length) console.log("LINE_RECOVERY_CHECKED", rows.length);
+        } catch (e) {
+            console.error("LINE_RECOVERY_UNAVAILABLE", e.response?.status || e.code || "offline");
+        } finally {
+            running = false;
+        }
+    };
+}
+
+module.exports = { createFileReceiver, recoverySweep };

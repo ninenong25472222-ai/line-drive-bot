@@ -8,6 +8,30 @@ const event = { webhookEventId: "demo", message: { id: "1" }, source: { type: "g
 const retry = { ...event, deliveryContext: { isRedelivery: true } };
 const claimLineEvent = async () => ({ tracked: true, claimed: true });
 
+test("no untracked upload during a receipt database outage", async () => {
+    const receive = createFileReceiver({
+        claimLineEvent: async () => ({ tracked: false, claimed: true }),
+        handleEvent: async () => assert.fail("must not upload")
+    });
+    assert.equal(await receive(event), false);
+    assert.equal(await receive(retry), false);
+});
+
+test("Drive ID reservation survives an ambiguous insert and a worker restart", async () => {
+    const { reserveDriveId } = require("../services/lineEventReceiptService");
+    const env = { RENTALPRO_SUPABASE_URL: "https://mock.invalid", RENTALPRO_SUPABASE_SERVICE_ROLE_KEY: "mock" };
+    let generated = 0;
+    const drive = { files: { generateIds: async () => ({ data: { ids: [String(++generated)] } }) } };
+    const rows = [];
+    const request = {
+        get: async () => ({ data: rows }),
+        post: async (_, row) => { rows.push(row); throw Error("lost response"); }
+    };
+    await assert.rejects(reserveDriveId("hash", drive, {env, request}), /lost response/);
+    assert.equal(await reserveDriveId("hash", drive, {env, request}), "1");
+    assert.equal(generated, 1);
+});
+
 test("all sources are blocked even when a retry comes from the other intake group", () => {
     for (const groupId of [real, TEST_SOURCE_GROUP_ID]) {
         const input = { ...retry, source: { type: "group", groupId } };

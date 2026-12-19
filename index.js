@@ -8,8 +8,8 @@ const { syncAppSheetBookings } = require("./services/appSheetSyncService");
 const { repairAppSheetPdfLinks } = require("./services/appSheetPdfLinkService");
 const { syncCombinedSpreadsheet } = require("./services/combinedSheetService");
 const { queueExpiredBookings } = require("./services/bookingLifecycleService");
-const { claimLineEvent, finishLineEvent } = require("./services/lineEventReceiptService");
-const { createFileReceiver } = require("./services/lineFileReceiver");
+const { claimLineEvent, finishLineEvent, pendingFiles, lockContent, reserveDriveId } = require("./services/lineEventReceiptService");
+const { createFileReceiver, recoverySweep } = require("./services/lineFileReceiver");
 const { enqueueSyncJob, updateSyncState, updateDriveSharingAudit, nextSyncJobs, setSyncJob, claimSyncJob } = require("./services/syncJobService");
 const {
     getEventGroupId,
@@ -483,8 +483,13 @@ app.post(
 // ============================
 
 const receiveFile = createFileReceiver({ claimLineEvent, finishLineEvent, handleEvent });
+const recoverFiles = recoverySweep(pendingFiles, receiveFile, event =>
+    isAllowedSourceGroup(event, process.env.SOURCE_GROUP_IDS || process.env.SOURCE_GROUP_ID,
+        { includeLegacyTestGroup: !cleanText(process.env.SOURCE_GROUP_IDS || "") }));
 
 async function handleEvent(event) {
+    let releaseContent;
+    let checkingDrive = false;
     let replied = false;
     let parseWarning = false;
     let rentalProSyncFailed = false;
@@ -812,8 +817,13 @@ async function ensureDriveLinkAccess(drive, fileId) {
 
 // ตรวจไฟล์ซ้ำจากเนื้อไฟล์จริงในโฟลเดอร์ปลายทาง
 let duplicateFile = null;
+let reservedId;
+checkingDrive = true;
 
 try {
+    const key = crypto.createHash("sha256").update(targetFolderId + ":" + fileHash).digest("hex");
+    releaseContent = await lockContent(key);
+    if (!releaseContent) throw Error("CONTENT_BUSY");
     const duplicateResult =
         await drive.files.list({
             q:
@@ -827,20 +837,27 @@ try {
             pageSize: 1,
 
             fields:
-                "files(id,name,createdTime)"
+                "incompleteSearch,files(id,name,createdTime)"
         });
 
+    if (duplicateResult.data.incompleteSearch || !Array.isArray(duplicateResult.data.files)) {
+        throw Error("DRIVE_SEARCH_INCOMPLETE");
+    }
     duplicateFile =
         duplicateResult.data.files?.[0] ||
         null;
+    if (!duplicateFile) reservedId = await reserveDriveId(key, drive);
+    else if (!duplicateFile.id) throw Error("DRIVE_SEARCH_INVALID");
 } catch (duplicateError) {
     console.error(
         "DUPLICATE_CHECK_ERROR",
         duplicateError?.response?.status || duplicateError?.code || "unknown_error"
     );
+    throw duplicateError;
 }
 
 if (duplicateFile?.id) {
+    checkingDrive = false;
     const duplicateAccess = await ensureDriveLinkAccess(drive, duplicateFile.id);
     drivePublic = duplicateAccess.public;
     const duplicateLink =
@@ -946,6 +963,7 @@ if (duplicateFile?.id) {
 const upload =
     await drive.files.create({
         requestBody: {
+            id: reservedId,
             name: fileName,
 
             appProperties: {
@@ -978,6 +996,7 @@ if (!fileId) {
         "GOOGLE_DRIVE_FILE_ID_EMPTY"
     );
 }
+checkingDrive = false;
 
 // แสดง Parent Folder ที่ Google ใช้จริง
 
@@ -1338,10 +1357,10 @@ drivePublic = driveAccess.public;
             "================================="
         );
 
-        // Only ask LINE to replay a failed download before any Drive writes.
-        if (!event.deliveryContext?.isRedelivery && event.webhookEventId &&
+        // A retry always searches again and uses the same reserved Drive ID.
+        if (!(event.recoveryAttempts >= 8) && (checkingDrive ||
             ["LINE_FILE_DOWNLOAD_TEMPORARILY_UNAVAILABLE", "LINE_FILE_DOWNLOAD_TIMEOUT",
-             "LINE_FILE_DOWNLOAD_RATE_LIMITED", "DOWNLOADED_FILE_EMPTY"].includes(error?.message)) {
+             "LINE_FILE_DOWNLOAD_RATE_LIMITED", "DOWNLOADED_FILE_EMPTY"].includes(error?.message))) {
             return "retry";
         }
         if (!replied) {
@@ -1364,6 +1383,8 @@ drivePublic = driveAccess.public;
             }
         }
         return false;
+    } finally {
+        if (releaseContent) await releaseContent().catch(() => console.warn("LINE_LOCK_RELEASE_FAILED"));
     }
 }
 
@@ -1697,6 +1718,8 @@ app.listen(
         console.log(
             `Bot Started on port ${PORT}`
         );
+        void recoverFiles();
+        setInterval(recoverFiles, 60000).unref();
         const configuredSourceGroups = process.env.SOURCE_GROUP_IDS || process.env.SOURCE_GROUP_ID;
         const legacyGroupOption = {
             includeLegacyTestGroup: !cleanText(process.env.SOURCE_GROUP_IDS || "")
