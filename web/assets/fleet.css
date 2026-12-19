@@ -1,0 +1,56 @@
+#carsModal {align-items:center;z-index:120;background:#102d4b73}
+#carsModal [hidden],#carsModal[hidden]{display:none!important}
+#carsModal .carModal{width:min(850px,100%);margin:0;display:flex;flex-direction:column;max-height:93dvh;padding:0;overflow:hidden;background:#f4f8fc;--g:20px}
+#carsModal .modalHead{margin:0;padding:14px var(--g);background:#fff;gap:8px}
+#fleetTitle{margin-right:auto;font-size:clamp(16px,3vw,22px);color:#102e52}
+#carsModal button{font:inherit;cursor:pointer}
+#carsModal .btn{font-weight:650;min-height:44px;padding:9px 15px}
+#carsNew,#carsSave{background:#1262c9;color:white;border:0}
+#carsModal .btn:disabled{opacity:.6}
+#fleetBrowse{display:flex;flex-direction:column;min-height:0}
+#fleetCounts,.fleetTools,.fleetMeta{display:flex;gap:8px;padding:0 var(--g);align-items:center}
+#fleetCounts{padding-block:14px;overflow-x:auto;flex:none}
+#fleetCounts button{border-radius:12px;border:1px solid #d6e2ee;background:white;color:#315475;padding:8px 13px;white-space:nowrap;min-height:44px}
+#fleetCounts b{margin-left:6px;font-size:18px}
+#fleetCounts [aria-pressed=true]{background:#12375e;color:white;border-color:#12375e}
+#fleetCounts [data-state="ว่าง"]:not([aria-pressed=true]),.fleetBadge[data-state="ว่าง"]{background:#dcf6ee;color:#056450;border-color:#b2e9d8}
+#fleetCounts [data-state="ซ่อม"]:not([aria-pressed=true]),.fleetBadge[data-state="ซ่อม"]{color:#944100;background:#ffebd2}
+.fleetTools select.ctl{width:9.4em;max-width:46%;flex:none}
+#carsModal .ctl{font:inherit;font-size:16px;min-height:46px}
+.fleetMeta{justify-content:space-between;font-size:14px;color:#435e76;min-height:44px}
+#fleetFold{border:none;background:none;color:#1059b7;min-height:44px}
+#carsList,#carsForm{overflow:auto;overscroll-behavior:contain;padding:0 var(--g) var(--g);min-height:0}
+#carsList details{background:white;border:1px solid #d9e4ef;border-radius:14px;margin-bottom:10px;overflow:clip}
+#carsList summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:12px 16px;background:#e4effc;font-weight:700;overflow-wrap:anywhere}
+#carsList summary::-webkit-details-marker{display:none}
+#carsList summary:before{content:"";width:7px;height:7px;border:solid #2260aa;border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none}
+#carsList details[open] summary:before{transform:rotate(45deg)}
+#carsList summary b{margin-left:auto;white-space:nowrap;font-size:14px;background:white;border-radius:20px;padding:3px 11px;color:#134e94}
+.fleetRow{display:flex;width:100%;text-align:left;background:white;padding:12px 16px;gap:10px;align-items:center;border:0;border-top:1px solid #e4ebf3;color:#142f50}
+.fleetRow:hover{background:#f5faff}
+.fleetRow>span:first-child{margin-right:auto;overflow-wrap:anywhere}
+.fleetRow strong{font-size:17px}
+.fleetRow small{display:block;font-size:14px;color:#536980;line-height:1.5}
+.fleetArrow{color:#567899;font-size:24px}
+.fleetBadge{font-size:13px;white-space:nowrap;padding:4px 10px;border-radius:16px;background:#ecf1f8;color:#354962;font-weight:600}
+.fleetBadge[data-state="กำลังใช้งาน"],.fleetBadge[data-state="จองแล้ว"]{color:#164a9a;background:#e5efff}
+#carsForm{padding-bottom:0;background:white}
+#carsForm .carForm{gap:12px}
+#carsForm h3{font-size:16px;margin:16px 0 0;border-left:4px solid #ff8d38;padding-left:10px}
+#carsForm label{min-width:0;color:#284360;font-size:15px}
+#carsForm .modalFoot{background:white;position:sticky;bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid #dae4ef}
+#carsErr{color:#ad2323;padding-top:6px}
+@media(max-width:640px){
+ #carsModal{padding:0}
+ #carsModal .carModal{--g:12px;border-radius:0;height:100dvh;max-height:100dvh;padding-top:env(safe-area-inset-top)}
+ #carsModal .modalHead{padding-block:10px}
+ #carsModal .btn{padding:8px 10px;font-size:15px}
+ #fleetCounts{padding-block:10px}
+ #carsList summary,.fleetRow{padding:10px 12px}
+ .fleetTools .ctl{padding-inline:8px}
+ .fleetTools input::placeholder{font-size:14px}
+ @media(max-width:370px){.fleetTools{flex-wrap:wrap}.fleetTools select.ctl{width:100%;max-width:100%}}
+ #carsForm .carForm{grid-template-columns:1fr}
+ #carsForm .wide{grid-column:1/-1}
+ #carsForm .modalFoot button{flex:auto}
+}

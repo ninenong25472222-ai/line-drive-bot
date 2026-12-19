@@ -210,15 +210,18 @@
       '<label class="wide">รหัสผู้ดูแล<input class="ctl" name="edit_token" type="password" autocomplete="current-password" required></label>',
       '</div><div class="muted" id="bookingErr" role="alert"></div><div class="modalFoot"><button class="btn" id="bookingCancel" type="button">ยกเลิก</button><button class="btn save" id="bookingSave" type="submit">บันทึกใบจอง</button></div></form></div>',
       '<div class="modalBg" id="bookingPreviewModal" hidden><section class="modal bookingPreviewModal" aria-labelledby="bookingPreviewTitle"><div class="modalHead"><h2 id="bookingPreviewTitle">ดูร่างใบจองจากข้อมูลระบบ</h2><button class="btn" id="bookingPreviewClose" type="button">ปิด</button></div><p class="bookingPreviewHint">นี่คือร่างจากข้อมูลที่บันทึกในระบบ ไม่ใช่ไฟล์ต้นฉบับจาก Google Drive ตรวจข้อมูลก่อน แล้วค่อยดาวน์โหลดเมื่อจำเป็น</p><div class="bookingPreviewBody"><img class="bookingPreviewImage" id="bookingPreviewImage" alt="ตัวอย่างใบจอง"></div><div class="modalFoot"><button class="btn" id="bookingPreviewCancel" type="button">ปิด</button><button class="btn save" id="bookingPreviewDownload" type="button">ดาวน์โหลด PDF</button></div></section></div>',
-      '<div class="modalBg" id="carsModal" hidden><form class="modal carModal" id="carsForm">',
-      '<div class="modalHead"><h2>ข้อมูลรถ</h2><button class="btn" id="carsClose" type="button">ปิด</button></div><p class="muted">เพิ่มและแก้ไขรถตามรูปแบบ Car Master ใน AppSheet</p><div class="carLayout"><div class="carList" id="carsList"></div><div class="carForm">',
-      '<label>รหัสเรียกรถ<input class="ctl" name="car_ref" required placeholder="เช่น ป้ายแดงไลออน"></label><label>รุ่นรถ<input class="ctl" name="model" required placeholder="เช่น Yaris Ativ 2025"></label>',
+      '<div class="modalBg" id="carsModal" hidden><section class="modal carModal" role="dialog" aria-modal="true" aria-labelledby="fleetTitle">',
+      '<div class="modalHead"><h2 id="fleetTitle">ข้อมูลรถ</h2><button class="btn save" id="carsNew" type="button">＋ เพิ่มรถ</button><button class="btn" id="carsClose" type="button">ปิด</button></div>',
+      '<div id="fleetBrowse"><div id="fleetCounts"></div><div class="fleetTools"><input type="search" class="ctl" id="fleetQuery" placeholder="ค้นหาทะเบียน รหัส รุ่น สี หรือปี" aria-label="ค้นหารถ"><select class="ctl" id="fleetGroup" aria-label="แบ่งกลุ่มรถ"><option value="model">แยกตามรุ่น</option><option value="brand">แยกตามยี่ห้อ</option><option value="status">แยกตามสถานะ</option><option value="year">แยกตามปีรถ</option><option value="color">แยกตามสี</option></select></div>',
+      '<div class="fleetMeta"><span id="fleetResult" aria-live="polite"></span><button type="button" id="fleetFold">พับทั้งหมด</button></div><div id="carsList"></div></div>',
+      '<form id="carsForm" hidden><div class="carForm"><h3 class="wide">ข้อมูลหลัก</h3><datalist id="carModels"></datalist>',
+      '<label>รหัสเรียกรถ *<input class="ctl" name="car_ref" required placeholder="เช่น ป้ายแดงไลออน"></label><label>รุ่นรถ *<input list="carModels" class="ctl" name="model" required placeholder="เช่น Yaris Ativ 2025"></label>',
       '<label>ทะเบียน<input class="ctl" name="license_plate"></label><label>สี<input class="ctl" name="color"></label>',
       '<label>ปีรถ<input class="ctl" name="model_year" type="number" min="1900" max="2200"></label><label>สถานะ<select class="ctl" name="status"><option>ว่าง</option><option>จองแล้ว</option><option>กำลังใช้งาน</option><option>ซ่อม</option><option>งดใช้งาน</option></select></label>',
-      '<label>ราคาอ้างอิง (บาท/วัน)<input class="ctl" name="default_daily_rate" type="number" min="0" step="0.01" value="0"><span class="bookEnumHint">ใช้ดูประกอบเท่านั้น ราคาจริงกำหนดในแต่ละใบจอง</span></label><label>มัดจำเริ่มต้น (บาท)<input class="ctl" name="default_security_deposit" type="number" min="0" step="0.01" value="0"></label>',
-      '<label class="wide">อัปโหลดรูปภาพรถ<input class="ctl" name="image_file" id="carImageFile" type="file" accept="image/jpeg,image/png,image/webp"><span class="bookEnumHint">รองรับ JPG, PNG, WebP ขนาดไม่เกิน 5 MB</span></label><div class="carPhoto wide" id="carImagePreview">ยังไม่มีรูปภาพรถ</div><label class="wide">หรือลิงก์รูปภาพรถ<input class="ctl" name="image_url" type="url" placeholder="https://..."></label><label class="wide">หมายเหตุ<textarea class="ctl" name="note" rows="2"></textarea></label>',
+      '<h3 class="wide">ค่าเช่าและมัดจำ</h3><label>ราคาอ้างอิง (บาท/วัน)<input class="ctl" name="default_daily_rate" type="number" min="0" step="0.01" value="0"><span class="bookEnumHint">ใช้ดูประกอบเท่านั้น ราคาจริงกำหนดในแต่ละใบจอง</span></label><label>มัดจำเริ่มต้น (บาท)<input class="ctl" name="default_security_deposit" type="number" min="0" step="0.01" value="0"></label>',
+      '<h3 class="wide">รูปภาพและหมายเหตุ</h3><label class="wide">อัปโหลดรูปภาพรถ<input class="ctl" name="image_file" id="carImageFile" type="file" accept="image/jpeg,image/png,image/webp"><span class="bookEnumHint">รองรับ JPG, PNG, WebP ขนาดไม่เกิน 5 MB</span></label><div class="carPhoto wide" id="carImagePreview">ยังไม่มีรูปภาพรถ</div><label class="wide">หรือลิงก์รูปภาพรถ<input class="ctl" name="image_url" type="url" placeholder="https://..."></label><label class="wide">หมายเหตุ<textarea class="ctl" name="note" rows="2"></textarea></label>',
       '<label class="wide"><input name="active" type="checkbox" checked> เปิดให้เลือกออกใบจอง</label><label class="wide">รหัสผู้ดูแล<input class="ctl" name="edit_token" type="password" autocomplete="current-password" required></label>',
-      '</div></div><div class="muted" id="carsErr" role="alert"></div><div class="modalFoot"><button class="btn" id="carsNew" type="button">เพิ่มรถใหม่</button><button class="btn" id="carsCancel" type="button">ยกเลิก</button><button class="btn save" id="carsSave" type="submit">บันทึกข้อมูลรถ</button></div></form></div>',
+      '</div><div class="muted" id="carsErr" role="alert"></div><div class="modalFoot"><button class="btn" id="carsCancel" type="button">ยกเลิก</button><button class="btn save" id="carsSave" type="submit">บันทึกข้อมูลรถ</button></div></form></section></div>',
       '<div class="modalBg" id="settingsModal" hidden><form class="modal settingsModal" id="settingsForm"><div class="modalHead"><h2>ตั้งค่าข้อมูล</h2><button class="btn" id="settingsClose" type="button">ปิด</button></div><p class="muted">จัดการตัวเลือกในใบจองและเวลาผ่อนผันคืนรถ</p><div class="settingsGrid"><section class="settingsCard"><h3>ช่องทางการจอง</h3><div class="muted">เช่น LINE OA, Facebook, Partner</div><div class="settingsAdd"><input class="ctl" id="settingsChannelValue" placeholder="เพิ่มช่องทางการจอง"><button class="btn save" id="settingsChannelAdd" type="button">เพิ่ม</button></div><div class="settingsList" id="settingsChannels"></div></section><section class="settingsCard"><h3>สถานที่รับ / ส่งรถ</h3><div class="muted">เช่น สนามบินกระบี่, ท่าเรือ, โรงแรม</div><div class="settingsAdd"><input class="ctl" id="settingsLocationValue" placeholder="เพิ่มสถานที่"><button class="btn save" id="settingsLocationAdd" type="button">เพิ่ม</button></div><div class="settingsList" id="settingsLocations"></div></section><section class="settingsCard"><h3>เวลาคืนรถผ่อนผันฟรี</h3><div class="muted">เวลาที่เกินจากรอบวันเช่าแล้วไม่คิดเพิ่ม ตั้งค่าได้ 0–24 ชั่วโมง</div><div class="settingsAdd" id="settingsGraceValueRow"><input class="ctl" id="settingsLateFreeHours" type="number" min="0" max="24" step="0.0166667" inputmode="decimal" aria-label="จำนวนชั่วโมงผ่อนผันฟรี"><span>ชั่วโมง</span><button class="btn save" id="settingsGraceSave" type="button">บันทึก</button></div><div class="bookEnumHint">ใส่เป็นชั่วโมง เช่น 1 = ฟรี 1 ชั่วโมง, 0 = ปิดเวลาฟรี (ละเอียดได้ถึง 1 นาที)</div></section></div><label class="settingsCode">รหัสผู้ดูแล<input class="ctl" name="edit_token" type="password" autocomplete="current-password" required></label><div class="muted" id="settingsErr" role="alert"></div><div class="modalFoot"><button class="btn" id="settingsCancel" type="button">ปิด</button></div></form></div>'
     ].join(''));
   }
@@ -227,10 +230,71 @@
     cars = await response.json(); return cars;
   }
   function carName(car) { return [car.model, car.car_ref, car.license_plate].filter(Boolean).join(' · '); }
+  var fleetStatus = '', fleetFolded = false;
+  function fleetKey(value) {
+    return String(value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  }
+  function carState(car) {
+    return !car.active ? 'ปิดรับจอง' : car.status || 'ไม่ระบุ';
+  }
+  function groupName(car, mode) {
+    var model = String(car.model || '').trim().replace(/\s+/g, ' ');
+    if (mode === 'status') return carState(car);
+    if (mode === 'year') return car.model_year ? 'ปี ' + car.model_year : 'ไม่ระบุปี';
+    if (mode === 'color') return String(car.color || '').trim() || 'ไม่ระบุสี';
+    if (mode === 'brand') {
+      if (/^yaris\b/i.test(model)) return 'Toyota';
+      return model.split(' ')[0] || 'ไม่ระบุยี่ห้อ';
+    }
+    return model || 'ไม่ระบุรุ่น';
+  }
+  function fleetSummary(rows, query, status, mode) {
+    var groups = new Map(), counts = new Map(), found = 0, term = fleetKey(query);
+    rows.forEach(function (car) {
+      var state = carState(car);
+      counts.set(state, (counts.get(state) || 0) + 1);
+      if (status && status !== state) return;
+      if (term && ![car.car_ref, car.model, car.license_plate, car.color, car.model_year, groupName(car,'brand')].some(v => fleetKey(v).includes(term))) return;
+      var label = groupName(car, mode), key = label.toLowerCase();
+      if (!groups.has(key)) groups.set(key, { label: label, rows: [] });
+      groups.get(key).rows.push(car);
+      found++;
+    });
+    return { counts, found, groups: Array.from(groups.values()).sort((a,b) => a.label.localeCompare(b.label,'th',{numeric:true})) };
+  }
   function renderCars() {
-    var list = by('carsList');
-    if (!cars.length) { list.innerHTML = '<div class="muted">ยังไม่มีข้อมูลรถ เพิ่มรถคันแรกได้เลย</div>'; return; }
-    list.innerHTML = cars.map(function (car) { return '<button class="carRow ' + (car.id === editingCarId ? 'on' : '') + '" type="button" data-car-id="' + esc(car.id) + '"><b>' + esc(carName(car)) + '</b><span>' + esc(car.status) + ' · ราคาอ้างอิง ' + Number(car.default_daily_rate || 0).toLocaleString('th-TH') + ' บาท/วัน</span></button>'; }).join('');
+    var list = by('carsList'), mode = by('fleetGroup').value;
+    var result = fleetSummary(cars, by('fleetQuery').value, fleetStatus, mode);
+    var counts = [['', cars.length], ...result.counts];
+    by('fleetCounts').innerHTML = counts.map(([status,n]) =>
+      '<button type="button" data-state="' + esc(status) + '" aria-pressed="' + (status === fleetStatus) + '">' + esc(status || 'ทั้งหมด') + ' <b>' + n + '</b></button>').join('');
+    by('fleetResult').textContent = 'พบ ' + result.found + ' จาก ' + cars.length + ' คัน · ' + result.groups.length + ' กลุ่ม';
+    by('fleetFold').hidden = !result.found;
+    by('fleetFold').textContent = fleetFolded ? 'เปิดทั้งหมด' : 'พับทั้งหมด';
+    list.innerHTML = result.groups.map(function (group) {
+      return '<details ' + (fleetFolded ? '' : 'open') + '><summary>' + esc(group.label) + ' <b>' + group.rows.length + ' คัน</b></summary>' +
+        group.rows.map(function (car) {
+          var state = carState(car), extra = [car.color, car.model_year].filter(Boolean);
+          if (car.license_plate && car.car_ref !== car.license_plate) extra.unshift(car.car_ref);
+          if (mode !== 'model') extra.unshift(car.model);
+          if (car.default_daily_rate > 0) extra.push(Number(car.default_daily_rate).toLocaleString('th-TH') + ' ฿/วัน');
+          return '<button type="button" class="fleetRow" data-car-id="' + esc(car.id) + '"><span><strong>' +
+            esc(car.license_plate || car.car_ref || car.model) + '</strong><small>' + esc(extra.filter(Boolean).join(' · ')) +
+            '</small></span><span class="fleetBadge" data-state="' + esc(state) + '">' + esc(state) + '</span><span class="fleetArrow" aria-hidden="true">›</span></button>';
+        }).join('') + '</details>';
+    }).join('') || (cars.length ? '<p>ไม่พบรถที่ตรงกัน <button class="btn" id="clearFleet" type="button">ล้างตัวกรอง</button></p>' : '<p>ยังไม่มีรถ กด “＋ เพิ่มรถ” เพื่อเริ่มต้น</p>');
+  }
+  function showFleetForm(edit) {
+    by('fleetBrowse').hidden = edit;
+    by('carsForm').hidden = !edit;
+    by('carsNew').hidden = edit;
+    by('fleetTitle').textContent = edit ? (editingCarId ? 'แก้ไขรถ' : 'เพิ่มรถใหม่') : 'ข้อมูลรถ · ' + cars.length + ' คัน';
+    by('carsClose').textContent = edit ? 'กลับรายการ' : 'ปิด';
+    if (edit) {
+      by('carModels').innerHTML = [...new Set(cars.map(c => c.model).filter(Boolean))].map(m => '<option value="' + esc(m) + '"></option>').join('');
+      by('carsForm').scrollTop = 0;
+      by('carsForm').elements.car_ref.focus();
+    } else renderCars();
   }
   function carOptions() {
     var select = by('bookingCar'), selected = select.value;
@@ -314,9 +378,9 @@
     try { await Promise.all([fetchBookingOptions(), fetchRentalSettings()]); by('settingsForm').reset(); by('settingsForm').elements.edit_token.value = token(); by('settingsLateFreeHours').value = (bookingSettings.late_free_minutes / 60).toString(); by('settingsErr').textContent = ''; by('settingsModal').hidden = false; } catch (e) { alert('โหลดรายการตั้งค่าไม่สำเร็จ ลองรีเฟรชอีกครั้ง'); }
   }
   function showCarImage(url) { by('carImagePreview').innerHTML = url ? '<img src="' + esc(url) + '" alt="รูปภาพรถ">' : 'ยังไม่มีรูปภาพรถ'; }
-  function resetCar() { var form = by('carsForm'); form.reset(); editingCarId = ''; form.elements.status.value = 'ว่าง'; form.elements.active.checked = true; form.elements.edit_token.value = token(); by('carsErr').textContent = ''; showCarImage(''); renderCars(); }
-  async function openCars() { try { await fetchCars(); resetCar(); by('carsModal').hidden = false; } catch (e) { alert('โหลดข้อมูลรถไม่สำเร็จ ลองรีเฟรชอีกครั้ง'); } }
-  function openCar(id) { var car = cars.find(function (item) { return item.id === id; }); if (!car) return; editingCarId = id; var form = by('carsForm'); ['car_ref','model','license_plate','color','model_year','status','default_daily_rate','default_security_deposit','image_url','note'].forEach(function (key) { form.elements[key].value = car[key] == null ? '' : car[key]; }); form.elements.active.checked = Boolean(car.active); form.elements.edit_token.value = token(); by('carsErr').textContent = ''; showCarImage(car.image_url); renderCars(); }
+  function resetCar() { var form = by('carsForm'); form.reset(); editingCarId = ''; form.elements.status.value = 'ว่าง'; form.elements.active.checked = true; form.elements.edit_token.value = token(); by('carsErr').textContent = ''; showCarImage(''); }
+  async function openCars() { try { await fetchCars(); resetCar(); fleetStatus = ''; fleetFolded = false; by('fleetQuery').value = ''; by('fleetGroup').value = 'model'; showFleetForm(false); by('carsModal').hidden = false; } catch (e) { alert('โหลดข้อมูลรถไม่สำเร็จ ลองรีเฟรชอีกครั้ง'); } }
+  function openCar(id) { var car = cars.find(function (item) { return item.id === id; }); if (!car) return; resetCar(); editingCarId = id; var form = by('carsForm'); ['car_ref','model','license_plate','color','model_year','status','default_daily_rate','default_security_deposit','image_url','note'].forEach(function (key) { form.elements[key].value = car[key] == null ? '' : car[key]; }); form.elements.active.checked = Boolean(car.active); form.elements.edit_token.value = token(); by('carsErr').textContent = ''; showCarImage(car.image_url); showFleetForm(true); }
   function photoPayload(file) {
     return new Promise(function (resolve, reject) {
       if (!file) return resolve(null);
@@ -331,15 +395,36 @@
     by('bookingClose').onclick = function () { close('bookingModal'); }; by('bookingCancel').onclick = function () { close('bookingModal'); };
     by('bookingPreviewClose').onclick = closeBookingPreview; by('bookingPreviewCancel').onclick = closeBookingPreview;
     by('bookingTaxInvoice').addEventListener('change', function () { var row = by('bookingTaxCompanyRow'); row.hidden = !this.checked; if (!this.checked) by('bookingForm').elements.tax_company_name.value = ''; bookingTimes(); });
-    by('carsClose').onclick = function () { close('carsModal'); }; by('carsCancel').onclick = function () { close('carsModal'); }; by('carsNew').onclick = resetCar;
+    function backToCars() {
+      if (by('carsSave').disabled) return;
+      if (by('carsForm').hidden) close('carsModal');
+      else { resetCar(); showFleetForm(false); }
+    }
+    by('carsClose').onclick = by('carsCancel').onclick = backToCars;
+    by('carsNew').onclick = function () { resetCar(); showFleetForm(true); };
+    by('fleetQuery').oninput = by('fleetGroup').onchange = function () { fleetFolded = false; renderCars(); };
+    by('fleetCounts').onclick = function (event) {
+      var button = event.target.closest('[data-state]');
+      if (button) { fleetStatus = button.dataset.state; fleetFolded = false; renderCars(); }
+    };
+    by('fleetFold').onclick = function () {
+      var groups = [...by('carsList').querySelectorAll('details')];
+      fleetFolded = groups.some(g => g.open);
+      groups.forEach(g => { g.open = !fleetFolded; });
+      this.textContent = fleetFolded ? 'เปิดทั้งหมด' : 'พับทั้งหมด';
+    };
+    by('carsList').addEventListener('toggle', function () {
+      fleetFolded = !by('carsList').querySelector('details[open]');
+      by('fleetFold').textContent = fleetFolded ? 'เปิดทั้งหมด' : 'พับทั้งหมด';
+    }, true);
     by('settingsClose').onclick = function () { close('settingsModal'); }; by('settingsCancel').onclick = function () { close('settingsModal'); };
     by('settingsChannelAdd').onclick = function () { addBookingOption('channel'); }; by('settingsLocationAdd').onclick = function () { addBookingOption('location'); };
     by('settingsGraceSave').onclick = saveRentalGrace;
     ['pickup_date','pickup_time','return_date','return_time','daily_rate','delivery_fee','booking_deposit','security_deposit','withhold_tax_5'].forEach(function (name) { by('bookingForm').elements[name].addEventListener('input', bookingTimes); by('bookingForm').elements[name].addEventListener('change', bookingTimes); });
     by('bookingCar').addEventListener('change', function () { var car = cars.find(function (item) { return item.id === by('bookingCar').value; }); if (!car) return; var form = by('bookingForm'); form.elements.security_deposit.value = car.default_security_deposit || 0; bookingTimes(); });
-    by('carsList').addEventListener('click', function (event) { var button = event.target.closest('[data-car-id]'); if (button) openCar(button.dataset.carId); });
+    by('carsList').addEventListener('click', function (event) { if (event.target.id === 'clearFleet') { by('fleetQuery').value = ''; fleetStatus = ''; fleetFolded = false; renderCars(); return; } var button = event.target.closest('[data-car-id]'); if (button) openCar(button.dataset.carId); });
     by('carImageFile').addEventListener('change', function () { var file = this.files && this.files[0]; if (file) showCarImage(URL.createObjectURL(file)); });
-    by('carsForm').addEventListener('submit', async function (event) { event.preventDefault(); var form = by('carsForm'), tokenValue = form.elements.edit_token.value.trim(), data = {}, file = form.elements.image_file.files && form.elements.image_file.files[0]; new FormData(form).forEach(function (value, key) { if (key !== 'edit_token' && key !== 'image_file') data[key] = value; }); data.active = form.elements.active.checked; by('carsSave').disabled = true; by('carsErr').textContent = ''; try { var photo = await photoPayload(file); if (photo) Object.assign(data, photo); var response = await fetch(editingCarId ? '/api/cars/' + encodeURIComponent(editingCarId) : '/api/cars', { method: editingCarId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json', 'X-Booking-Edit-Token': tokenValue }, body: JSON.stringify(data) }); var result = await response.json(); if (!response.ok) throw Object.assign(new Error(result.error || 'error'), { status: response.status }); try { sessionStorage.setItem('rd_edit_token', tokenValue); } catch (e) {} await fetchCars(); openCar(result.id); by('carsErr').textContent = 'บันทึกข้อมูลรถแล้ว'; } catch (error) { by('carsErr').textContent = error.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้อง' : (error.message || 'บันทึกข้อมูลรถไม่สำเร็จ'); } finally { by('carsSave').disabled = false; } });
+    by('carsForm').addEventListener('submit', async function (event) { event.preventDefault(); var form = by('carsForm'), tokenValue = form.elements.edit_token.value.trim(), data = {}, file = form.elements.image_file.files && form.elements.image_file.files[0]; new FormData(form).forEach(function (value, key) { if (key !== 'edit_token' && key !== 'image_file') data[key] = value; }); data.active = form.elements.active.checked; by('carsSave').disabled = true; by('carsErr').textContent = ''; try { var photo = await photoPayload(file); if (photo) Object.assign(data, photo); var response = await fetch(editingCarId ? '/api/cars/' + encodeURIComponent(editingCarId) : '/api/cars', { method: editingCarId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json', 'X-Booking-Edit-Token': tokenValue }, body: JSON.stringify(data) }); var result = await response.json(); if (!response.ok) throw Object.assign(new Error(result.error || 'error'), { status: response.status }); try { sessionStorage.setItem('rd_edit_token', tokenValue); } catch (e) {} try { await fetchCars(); } catch (_) { close('carsModal'); alert('บันทึกรถแล้ว แต่โหลดรายการล่าสุดไม่ได้ กรุณาเปิดข้อมูลรถอีกครั้ง'); return; } resetCar(); by('fleetQuery').value = ''; fleetStatus = ''; fleetFolded = false; showFleetForm(false); by('fleetResult').textContent = '✓ บันทึกแล้ว · รถทั้งหมด ' + cars.length + ' คัน'; } catch (error) { by('carsErr').textContent = error.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้อง' : (error.message || 'บันทึกข้อมูลรถไม่สำเร็จ'); } finally { by('carsSave').disabled = false; } });
     by('bookingForm').addEventListener('submit', async function (event) {
       event.preventDefault();
       var form = by('bookingForm'), tokenValue = form.elements.edit_token.value.trim(), data = {}, invalid = validateBookingForm(form);
