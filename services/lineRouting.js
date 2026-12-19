@@ -1,4 +1,5 @@
 const TEST_SOURCE_GROUP_ID = "C04cfcf9eeeae0b36bd8d22122d252928";
+const PRODUCTION_SOURCE_GROUP_ID = "C6a954d191660bcbeb24433dc8f24483d";
 
 function cleanGroupId(value = "") {
     return String(value || "").trim();
@@ -33,11 +34,17 @@ function isAllowedSourceGroup(event, sourceGroupIds, options) {
     );
 }
 
-function canSendToDestination(event, destinationGroupId) {
+function canSendToDestination(event, destinationGroupId, env = process.env) {
     const destination = cleanGroupId(destinationGroupId);
     const source = getEventGroupId(event);
-
-    return Boolean(destination && source && destination !== source);
+    // Both intake groups must stay silent even if the destination is misconfigured.
+    const blocked = new Set([
+        source, PRODUCTION_SOURCE_GROUP_ID, TEST_SOURCE_GROUP_ID,
+        ...getAllowedSourceGroupIds(env.SOURCE_GROUP_IDS),
+        ...getAllowedSourceGroupIds(env.SOURCE_GROUP_ID)
+    ].map(id => id.toLowerCase()));
+    return Boolean(destination && source && event?.source?.type === "group"
+        && !blocked.has(destination.toLowerCase()));
 }
 
 module.exports = {

@@ -78,7 +78,7 @@ async function downloadLineFile({
             lastError = error;
             const retryable = error.retryable === true || error.retryable !== false && isRetryable(error);
             if (!retryable || attempt >= attempts) break;
-            const delayMs = Math.min(1000 * (2 ** (attempt - 1)), 5000);
+            const delayMs = Math.min(1000 * (2 ** (attempt - 1)), 16000);
             onRetry({ attempt, status: statusOf(error), code: error.code || "" });
             await wait(delayMs);
         }
@@ -89,7 +89,9 @@ async function downloadLineFile({
     if (status === 401 || status === 403) throw new Error("LINE_FILE_DOWNLOAD_UNAUTHORIZED");
     if (status === 404) throw new Error("LINE_FILE_NO_LONGER_AVAILABLE");
     if (status === 429) throw new Error("LINE_FILE_DOWNLOAD_RATE_LIMITED");
-    if (status >= 500) throw new Error("LINE_FILE_DOWNLOAD_TEMPORARILY_UNAVAILABLE");
+    if (status >= 500 || status === 425 || status === 408 ||
+        (TRANSIENT_CODES.has(lastError?.code) && !["ECONNABORTED", "ETIMEDOUT"].includes(lastError.code)))
+        throw new Error("LINE_FILE_DOWNLOAD_TEMPORARILY_UNAVAILABLE");
     if (lastError?.code === "ECONNABORTED" || lastError?.code === "ETIMEDOUT") throw new Error("LINE_FILE_DOWNLOAD_TIMEOUT");
     throw new Error(lastError?.message || "LINE_FILE_DOWNLOAD_FAILED");
 }

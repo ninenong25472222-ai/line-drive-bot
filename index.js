@@ -9,6 +9,7 @@ const { repairAppSheetPdfLinks } = require("./services/appSheetPdfLinkService");
 const { syncCombinedSpreadsheet } = require("./services/combinedSheetService");
 const { queueExpiredBookings } = require("./services/bookingLifecycleService");
 const { claimLineEvent, finishLineEvent } = require("./services/lineEventReceiptService");
+const { createFileReceiver } = require("./services/lineFileReceiver");
 const { enqueueSyncJob, updateSyncState, updateDriveSharingAudit, nextSyncJobs, setSyncJob, claimSyncJob } = require("./services/syncJobService");
 const {
     getEventGroupId,
@@ -117,7 +118,8 @@ async function sendResultMessage(event, text) {
             ""
         );
 
-    if (canSendToDestination(event, destinationGroupId)) {
+    if (/^C[0-9a-f]{32}$/i.test(destinationGroupId) &&
+        canSendToDestination(event, destinationGroupId)) {
         try {
             await client.pushMessage({
                 to: destinationGroupId,
@@ -457,35 +459,14 @@ app.post(
 
             // Process a LINE batch in order so large file downloads do not
             // multiply memory use without bound.
+            let retry = false;
             for (const event of events) {
-                const eventId = cleanText(event?.webhookEventId || "");
-                const messageId = cleanText(event?.message?.id || "");
-                const fileName = cleanText(event?.message?.fileName || "");
-                if (eventId) {
-                    try {
-                        const receipt = await claimLineEvent({ eventId, messageId, fileName });
-                        if (!receipt.claimed) {
-                            console.log("LINE_DUPLICATE_EVENT_IGNORED");
-                            continue;
-                        }
-                        if (!receipt.tracked) console.warn("LINE_EVENT_IDEMPOTENCY_UNAVAILABLE", receipt.reason);
-                    } catch (receiptError) {
-                        // Do not drop a legitimate customer upload during a brief database outage.
-                        // Drive content hashing remains a secondary duplicate safeguard.
-                        console.error("LINE_EVENT_RECEIPT_CLAIM_FAILED", receiptError?.response?.status || receiptError?.code || "unknown_error");
-                    }
-                }
-                const processed = await handleEvent(event);
-                if (eventId) {
-                    try {
-                        await finishLineEvent({ eventId, state: processed ? "processed" : "failed", error: processed ? "" : "processing_failed" });
-                    } catch (receiptError) {
-                        console.error("LINE_EVENT_RECEIPT_FINALIZE_FAILED", receiptError?.response?.status || receiptError?.code || "unknown_error");
-                    }
-                }
+                if (event?.type !== "message" || event.message?.type !== "file") continue;
+                if (!isAllowedSourceGroup(event, process.env.SOURCE_GROUP_IDS || process.env.SOURCE_GROUP_ID,
+                    { includeLegacyTestGroup: !cleanText(process.env.SOURCE_GROUP_IDS || "") })) continue;
+                if (!await receiveFile(event)) retry = true;
             }
-
-            res.sendStatus(200);
+            res.sendStatus(retry ? 503 : 200);
         } catch (error) {
             console.error(
                 "WEBHOOK ERROR:",
@@ -500,6 +481,8 @@ app.post(
 // ============================
 // HANDLE LINE EVENT
 // ============================
+
+const receiveFile = createFileReceiver({ claimLineEvent, finishLineEvent, handleEvent });
 
 async function handleEvent(event) {
     let replied = false;
@@ -560,6 +543,7 @@ async function handleEvent(event) {
         // ============================
 
         const downloaded = await downloadLineFile({
+            attempts: 6,
             messageId,
             accessToken: process.env.CHANNEL_ACCESS_TOKEN,
             maxBytes: maxLineFileBytes,
@@ -1354,10 +1338,13 @@ drivePublic = driveAccess.public;
             "================================="
         );
 
-        if (
-            !replied &&
-            event.replyToken
-        ) {
+        // Only ask LINE to replay a failed download before any Drive writes.
+        if (!event.deliveryContext?.isRedelivery && event.webhookEventId &&
+            ["LINE_FILE_DOWNLOAD_TEMPORARILY_UNAVAILABLE", "LINE_FILE_DOWNLOAD_TIMEOUT",
+             "LINE_FILE_DOWNLOAD_RATE_LIMITED", "DOWNLOADED_FILE_EMPTY"].includes(error?.message)) {
+            return "retry";
+        }
+        if (!replied) {
             try {
                 await sendResultMessage(
                     event,
