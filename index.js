@@ -548,6 +548,7 @@ async function handleEvent(event) {
         // ============================
 
         const downloaded = await downloadLineFile({
+            ...(event.backup ? { request: async () => event.backup } : {}),
             attempts: 6,
             messageId,
             accessToken: process.env.CHANNEL_ACCESS_TOKEN,
@@ -1400,9 +1401,12 @@ app.get("/", (req, res) => {
 
 app.get("/health", (req, res) => {
     res.status(200).json({
-        status: "ok"
+        status: "ok", lineInbox: 1
     });
 });
+
+require("./services/lineBackup").registerBackup(app, express, lineConfig.channelSecret,
+    receiveFile, require("./services/lineEventReceiptService").processed);
 
 // Return only aggregate Drive storage figures for the authenticated dashboard.
 app.get("/admin/drive-storage", async (req, res) => {

@@ -9,7 +9,8 @@ function createFileReceiver({ claimLineEvent, finishLineEvent, handleEvent }) {
         let tracked = false;
         try {
             const receipt = await claimLineEvent({
-                eventId, messageId: "v1:" + event.source.groupId + ":" + event.message.id, fileName: event.message.fileName
+                // The Cloudflare sweep retries backed-up jobs with their actual bytes.
+                eventId, messageId: (event.backup ? "kv:" : "v1:") + event.source.groupId + ":" + event.message.id, fileName: event.message.fileName
             });
             if (!receipt.tracked) return false;
             if (!receipt.claimed) return true;
@@ -35,6 +36,7 @@ function createFileReceiver({ claimLineEvent, finishLineEvent, handleEvent }) {
                 }
             }
         }
+        if (event.backup && result === false) return "review";
         if (result === "retry") return false;
         if (completed.size >= 4096) completed.delete(completed.keys().next().value);
         completed.set(eventId, Date.now() + 86400000);

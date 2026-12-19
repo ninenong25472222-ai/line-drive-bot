@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import worker, { deliver } from "../line-inbox/worker.mjs";
+import backup from "../services/lineBackup.js";
+import routing from "../services/lineRouting.js";
+const group = routing.TEST_SOURCE_GROUP_ID;
+const file = Buffer.from("%PDF-1.7 demo");
+function setup() {
+    const rows = new Map(),
+        queue = [];
+    const env = {
+        CHANNEL_SECRET: "test",
+        CHANNEL_ACCESS_TOKEN: "mock",
+        SOURCE_GROUP_IDS: group,
+        JOBS: { send: async (id) => queue.push(id) },
+        INBOX: {
+            put: async (k, v, opt) => rows.set(k, { value: v, ...opt }),
+            delete: async (k) => rows.delete(k),
+            get: async (k, t) =>
+                t === "json" ? JSON.parse(rows.get(k)?.value || "null") : rows.get(k)?.value,
+            getWithMetadata: async (k) => rows.get(k) || {},
+            list: async ({ prefix }) => ({
+                list_complete: true,
+                keys: [...rows.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })),
+            }),
+        },
+    };
+    function accept(g = group, secret = "test") {
+        const body = JSON.stringify({
+            events: [
+                {
+                    type: "message",
+                    webhookEventId: "ABC",
+                    replyToken: "not-retained",
+                    source: { type: "group", groupId: g },
+                    message: { type: "file", fileName: "รถ.pdf", fileSize: file.length, id: "1222" },
+                },
+            ],
+        });
+        return worker.fetch(
+            new Request("https://example.invalid/webhook", {
+                method: "POST",
+                body,
+                headers: { "x-line-signature": createHmac("sha256", secret).update(body).digest("base64") },
+            }),
+            env,
+        );
+    }
+    return { rows, queue, env, accept };
+}
+test("reject invalid LINE signature and ignore other groups", async () => {
+    const { rows, queue, accept } = setup();
+    assert.equal((await accept(group, "wrong")).status, 403);
+    assert.equal((await accept("other")).status, 200);
+    assert.equal(rows.size + queue.length, 0);
+});
+test("backup precedes Render; timeout, wrong confirmation and expired LINE download cannot lose original", async () => {
+    const { rows, env, queue, accept } = setup();
+    assert.equal((await accept()).status, 200);
+    assert.deepEqual(queue, ["ABC"]);
+    assert.ok(!JSON.stringify([...rows]).includes("not-retained"));
+    let downloads = 0,
+        attempts = 0;
+    async function request(url, opts) {
+        if (url === "https://api-data.line.me/v2/bot/message/1222/content") {
+            assert.equal(++downloads, 1);
+            return new Response(file);
+        }
+        assert.equal(url, "https://line-drive-bot-1.onrender.com/line-inbox");
+        assert.deepEqual(Buffer.from(rows.get("file:ABC").value), file);
+        const req = { get: (k) => opts.headers[k] };
+        assert.equal(backup.authorize(req, "bad", env), null);
+        const verified = backup.authorize(req, "test", env);
+        assert.equal(verified.event.message.fileName, "รถ.pdf");
+        assert.equal(routing.canSendToDestination(verified.event, group, env), false);
+        if (++attempts === 1) throw Error("asleep");
+        return Response.json({ stored: attempts === 2 ? "wrong" : "ABC" });
+    }
+    await assert.rejects(deliver("ABC", env, request), /asleep/);
+    await assert.rejects(deliver("ABC", env, request), /unconfirmed/);
+    assert.equal(rows.size, 2);
+    await deliver("ABC", env, request);
+    assert.equal(rows.size, 0);
+});
+test("recover an expired queue job from KV", async () => {
+    const { env, queue, accept } = setup();
+    await accept();
+    queue.length = 0;
+    const job = await env.INBOX.get("job:ABC", "json");
+    await env.INBOX.put("job:ABC", JSON.stringify({ ...job, created: 0 }));
+    await worker.scheduled({}, env);
+    assert.deepEqual(queue, ["ABC"]);
+});

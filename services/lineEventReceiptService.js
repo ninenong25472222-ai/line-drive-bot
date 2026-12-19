@@ -92,4 +92,12 @@ async function reserveDriveId(hash, drive, { env = process.env, request = axios 
     return reserved;
 }
 
-module.exports = { claimLineEvent, finishLineEvent, pendingFiles, lockContent, reserveDriveId };
+async function processed(eventId, { env = process.env, request = axios } = {}) {
+    const { endpoint, options } = receipts(env);
+    const { data } = await request.get(endpoint, { ...options,
+        params: { event_id: "eq." + eventId, select: "state" }
+    });
+    return data[0]?.state === "processed";
+}
+
+module.exports = { claimLineEvent, finishLineEvent, pendingFiles, lockContent, reserveDriveId, processed };

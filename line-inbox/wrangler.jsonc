@@ -1,0 +1,17 @@
+{
+    "name": "line-drive-inbox",
+    "main": "worker.mjs",
+    "compatibility_date": "2026-01-01",
+    "workers_dev": true,
+    "preview_urls": false,
+    "kv_namespaces": [
+        { "binding": "INBOX", "id": "e2489b84bb104905b834f986cbdc33fc" }
+    ],
+    "queues": {
+        "producers": [{ "binding": "JOBS", "queue": "line-drive-inbox" }],
+        "consumers": [
+            { "queue": "line-drive-inbox", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 5, "max_concurrency": 2 }
+        ]
+    },
+    "triggers": { "crons": ["*/15 * * * *"] }
+}
