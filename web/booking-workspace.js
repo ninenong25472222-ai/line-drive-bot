@@ -212,7 +212,10 @@
       '<div class="modalBg" id="bookingPreviewModal" hidden><section class="modal bookingPreviewModal" aria-labelledby="bookingPreviewTitle"><div class="modalHead"><h2 id="bookingPreviewTitle">ดูร่างใบจองจากข้อมูลระบบ</h2><button class="btn" id="bookingPreviewClose" type="button">ปิด</button></div><p class="bookingPreviewHint">นี่คือร่างจากข้อมูลที่บันทึกในระบบ ไม่ใช่ไฟล์ต้นฉบับจาก Google Drive ตรวจข้อมูลก่อน แล้วค่อยดาวน์โหลดเมื่อจำเป็น</p><div class="bookingPreviewBody"><img class="bookingPreviewImage" id="bookingPreviewImage" alt="ตัวอย่างใบจอง"></div><div class="modalFoot"><button class="btn" id="bookingPreviewCancel" type="button">ปิด</button><button class="btn save" id="bookingPreviewDownload" type="button">ดาวน์โหลด PDF</button></div></section></div>',
       '<div class="modalBg" id="carsModal" hidden><section class="modal carModal" role="dialog" aria-modal="true" aria-labelledby="fleetTitle">',
       '<div class="modalHead"><h2 id="fleetTitle">ข้อมูลรถ</h2><button class="btn save" id="carsNew" type="button">＋ เพิ่มรถ</button><button class="btn" id="carsClose" type="button">ปิด</button></div>',
-      '<div id="fleetBrowse"><div id="fleetCounts"></div><div class="fleetTools"><input type="search" class="ctl" id="fleetQuery" placeholder="ค้นหาทะเบียน รหัส รุ่น สี หรือปี" aria-label="ค้นหารถ"><select class="ctl" id="fleetGroup" aria-label="แบ่งกลุ่มรถ"><option value="model">แยกตามรุ่น</option><option value="brand">แยกตามยี่ห้อ</option><option value="status">แยกตามสถานะ</option><option value="year">แยกตามปีรถ</option><option value="color">แยกตามสี</option></select></div>',
+      '<section id="avPane" hidden><div class="avDates"><label>วันรับรถ<input id="av_pickup_date" class="ctl" type="date"></label><label>เวลารับ<input id="av_pickup_time" class="ctl" type="time"></label><label>วันคืนรถ<input id="av_return_date" class="ctl" type="date"></label><label>เวลาคืน<input id="av_return_time" class="ctl" type="time"></label></div>',
+      '<div class="avBar"><label>เผื่อล้างรถ <select id="avGap"><option value="0">ไม่เผื่อ</option><option value="30">30 นาที</option><option value="60">1 ชม.</option><option value="120">2 ชม.</option></select></label><label><input id="avOnly" type="checkbox"> รุ่นที่ว่าง</label><button type="button" id="avRefresh">รีเฟรช</button></div>',
+      '<div class="avHelp">แตะทะเบียนเพื่อออกใบจอง <span id="avClock"></span></div><div id="avResults" aria-live="polite"></div></section>',
+      '<div id="fleetBrowse"><button id="checkAvailability" type="button">เช็กรถว่าง <span>เลือกวันรับ–คืน ›</span></button><div id="fleetCounts"></div><div class="fleetTools"><input type="search" class="ctl" id="fleetQuery" placeholder="ค้นหาทะเบียน รหัส รุ่น สี หรือปี" aria-label="ค้นหารถ"><select class="ctl" id="fleetGroup" aria-label="แบ่งกลุ่มรถ"><option value="model">แยกตามรุ่น</option><option value="brand">แยกตามยี่ห้อ</option><option value="status">แยกตามสถานะ</option><option value="year">แยกตามปีรถ</option><option value="color">แยกตามสี</option></select></div>',
       '<div class="fleetMeta"><span id="fleetResult" aria-live="polite"></span><button type="button" id="fleetFold">พับทั้งหมด</button></div><div id="carsList"></div></div>',
       '<form id="carsForm" hidden><div class="carForm"><h3 class="wide">ข้อมูลหลัก</h3><datalist id="carModels"></datalist>',
       '<label>รหัสเรียกรถ *<input class="ctl" name="car_ref" required placeholder="เช่น ป้ายแดงไลออน"></label><label>รุ่นรถ *<input list="carModels" class="ctl" name="model" required placeholder="เช่น Yaris Ativ 2025"></label>',
@@ -351,6 +354,99 @@
       by('settingsErr').textContent = 'บันทึกแล้ว ใบจองใหม่จะใช้เวลาฟรี ' + (result.late_free_minutes / 60) + ' ชั่วโมง';
     } catch (error) { by('settingsErr').textContent = error.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้อง' : (error.message || 'บันทึกเวลาไม่สำเร็จ'); } finally { button.disabled = false; }
   }
+  const avFields = ['pickup_date','pickup_time','return_date','return_time'];
+  let lastBookings = null, avVersion = 0;
+  function chosenDates() {
+    return Object.fromEntries(avFields.map(name => [name, by('av_'+name).value]));
+  }
+  function gapMinutes() { return Number(by('avGap').value); }
+  function scheduleText(entry) {
+    const r = entry.row;
+    const day = date => date.split('-').reverse().join('/');
+    return [r.booking_no || r.customer_name || 'ไม่ระบุเลขจอง', day(r._p), r._pt || 'ไม่ระบุเวลา', '→', day(r._r), r._rt || 'ไม่ระบุเวลา'].join(' ');
+  }
+  function renderAvailability() {
+    if (!lastBookings) return;
+    const panel = by('avResults');
+    const report = FleetAvailability.summarize(cars,lastBookings,chosenDates(),gapMinutes());
+    if (!report) {
+      panel.innerHTML = '<p role="alert">เลือกวันและเวลาให้ครบ โดยคืนรถหลังเวลารับรถ</p>'; return;
+    }
+    const groups = report.groups.filter(g=>!by('avOnly').checked || g.available>0);
+    const unresolved = report.unknown.length + report.undated.length;
+    const pending = report.groups.reduce((n,g)=>n+g.pending.length,0);
+    panel.innerHTML = '<div class="avTotal"><strong>รับเพิ่มได้ประมาณ ' + report.available + ' / ' + cars.length + ' คัน</strong><span>รอจัดรถ ' + pending + ' งาน</span></div>' +
+      (unresolved ? '<details class="avWarn"><summary>ตรวจเพิ่ม ' + unresolved + ' รายการที่ยังไม่นับในยอด</summary>' +
+        report.unknown.map(e=>'<p>'+esc(e.row.car || 'ไม่ทราบรุ่น')+' · '+esc(scheduleText(e))+'</p>').join('') +
+        (report.undated.length ? '<p>วันที่ไม่ครบ ' + report.undated.length + ' รายการ · ' + report.undated.map(r=>esc(r.booking_no || r.car || r.file_name || 'ไม่ระบุ')).join(', ')+'</p>' : '') +
+        '</details>' : '') +
+      (groups.map(g=>{
+        const busy = g.busy ? ' · ติดคิว '+g.busy : '';
+        const off = g.off ? ' · ไม่พร้อม '+g.off : '';
+        const wait = g.pending.length ? ' · รอจัดรถพร้อมกันสูงสุด '+g.demand : '';
+        return '<details class="avModel" open><summary><span>'+esc(g.name)+'<small>ทั้งหมด '+g.cars.length+busy+off+wait+'</small></span><b>ว่าง '+g.available+' คัน</b></summary>' +
+          (g.pending.length ? '<div class="avWarn">หักยอดรอจัดรถแล้ว · ทะเบียนที่ยังไม่มีคิวเป็นตัวเลือกแทนกันได้' +
+            g.pending.map(e=>'<p>'+esc(scheduleText(e))+'</p>').join('')+'</div>' : '') +
+          g.cars.map(item=>{
+            const car=item.car;
+            const label=item.state==='ว่าง' && g.pending.length ? 'ยังไม่ผูกคิว' : item.state;
+            return '<button class="avCar" type="button" data-choose="'+esc(car.id)+'" '+(item.blocked?'disabled':'')+'><span><strong>'+
+              esc(car.license_plate || car.car_ref || car.model)+'</strong><small>'+esc([!car.license_plate?'ยังไม่มีทะเบียน':car.car_ref,car.color,car.model_year].filter(Boolean).join(' · '))+'</small>'+
+              item.conflicts.map(e=>'<small>'+esc(scheduleText(e))+'</small>').join('')+'</span><b class="'+(item.state==='ว่าง' && g.available?'avFree':'avBusy')+'">'+esc(label)+(item.blocked?'':' ›')+'</b></button>';
+          }).join('')+'</details>';
+      }).join('') || '<p>ไม่พบรุ่นที่ตรงเงื่อนไข</p>');
+  }
+  async function refreshAvailability() {
+    const version = ++avVersion;
+    by('avRefresh').disabled = true;
+    try {
+      const [, bookings] = await Promise.all([fetchCars(),window.fetchRows()]);
+      if (version !== avVersion || by('avPane').hidden) return;
+      lastBookings = bookings.map(window.prep);
+      const box = by('avResults');
+      const collapsed = [...box.querySelectorAll('.avModel:not([open])')].map(el=>el.querySelector('summary span').firstChild.textContent);
+      const scroll = box.scrollTop;
+      renderAvailability();
+      for (const el of box.querySelectorAll('.avModel')) if (collapsed.includes(el.querySelector('summary span').firstChild.textContent)) el.open=false;
+      box.scrollTop = scroll;
+      by('avClock').textContent = 'อัปเดต '+localNow().slice(11)+' น.';
+    } catch (_) {
+      if (version !== avVersion) return;
+      lastBookings = null;
+      by('avClock').textContent = '';
+      by('avResults').textContent = 'โหลดรายการจองไม่ได้ กดรีเฟรชเพื่อลองอีกครั้ง';
+    } finally { if (version===avVersion) by('avRefresh').disabled = false; }
+  }
+  function toggleAvailability(open) {
+    by('avPane').hidden = !open;
+    by('fleetBrowse').hidden = open;
+    by('carsNew').hidden = open;
+    by('carsClose').textContent = open ? 'กลับรายการ' : 'ปิด';
+    by('fleetTitle').textContent = open ? 'เช็กรถว่าง' : 'ข้อมูลรถ · '+cars.length+' คัน';
+    if (!open) { avVersion++; renderCars(); return; }
+    if (!by('av_pickup_date').value) {
+      const now = localNow();
+      by('av_pickup_date').value = now.slice(0,10);
+      by('av_return_date').value = window.addDays(now.slice(0,10),1);
+      by('av_pickup_time').value = by('av_return_time').value = now.slice(11);
+    }
+    lastBookings=null;
+    by('avResults').textContent='กำลังตรวจรายการจอง…';
+    refreshAvailability();
+  }
+  function bookingRisk(data, bookings, beforeSubmit=false) {
+    const report = FleetAvailability.summarize(cars,bookings,data,gapMinutes());
+    if (!report || !data.car_id) return '';
+    for (const group of report.groups) {
+      const item = group.cars.find(x=>String(x.car.id)===data.car_id);
+      if (!item) continue;
+      const notes = item.conflicts.filter(e=>!beforeSubmit || !e.row.car_id || e.label==='เว้นล้างรถ' || e.label==='เวลาไม่ครบ').map(e=>e.label+' · '+scheduleText(e));
+      if (item.state==='ตรวจสถานะรถ') notes.push('สถานะรถ: '+item.car.status);
+      if (group.pending.length) notes.push('รอจัดทะเบียน '+group.pending.length+' งาน · รับเพิ่มได้ประมาณ '+group.available+' คัน');
+      return notes.join('\n');
+    }
+    return '';
+  }
   function bookingTimes() {
     var form = by('bookingForm'), status = by('bookingConflict'); status.textContent = '';
     var totals = window.RentalBookingMath.calculate({ pickup_date: form.elements.pickup_date.value, pickup_time: form.elements.pickup_time.value, return_date: form.elements.return_date.value, return_time: form.elements.return_time.value, late_free_minutes: bookingSettings.late_free_minutes, daily_rate: form.elements.daily_rate.value, delivery_fee: form.elements.delivery_fee.value, booking_deposit: form.elements.booking_deposit.value, security_deposit: form.elements.security_deposit.value, wants_tax_invoice: form.elements.wants_tax_invoice.checked, withhold_tax_5: form.elements.withhold_tax_5.checked });
@@ -360,18 +456,33 @@
     by('bookingCharge').textContent = 'คิดค่าเช่า ' + totals.billableDays + ' วัน (ฟรีช่วงเกินรอบวัน ' + Math.floor(totals.lateFreeMinutes / 60) + ' ชม. ' + (totals.lateFreeMinutes % 60) + ' นาที) × ' + totals.dailyRate.toLocaleString('th-TH') + ' + ค่ารับ-ส่ง ' + totals.deliveryFee.toLocaleString('th-TH') + ' = ค่าบริการ ' + totals.serviceTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (totals.vat ? ' · VAT ' + totals.vat.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + (totals.withholding ? ' · หัก ณ ที่จ่าย ' + totals.withholding.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
     by('bookingPaymentSummary').textContent = 'มัดจำคืนได้ ' + totals.securityDeposit.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' − ยอดจอง ' + totals.bookingAdvance.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' − หัก ณ ที่จ่าย ' + totals.withholding.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' = ชำระวันรับรถ ' + Math.max(0, totals.amountDue).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท' + (totals.credit ? ' · เครดิตคงเหลือ ' + totals.credit.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท' : '');
     form.dataset.serviceTotal = String(totals.serviceTotal);
+    if (lastBookings) status.textContent = bookingRisk(Object.fromEntries(new FormData(form)),lastBookings);
   }
   function resetBooking() {
     var form = by('bookingForm'); form.reset(); by('bookingTaxCompanyRow').hidden = true; var now = localNow(), pickupDate = now.slice(0, 10), nextDay = new Date(pickupDate + 'T12:00:00+07:00'); nextDay.setDate(nextDay.getDate() + 1); form.elements.pickup_date.value = pickupDate; form.elements.pickup_time.value = now.slice(11, 16); form.elements.return_date.value = nextDay.toISOString().slice(0, 10); form.elements.return_time.value = now.slice(11, 16); form.elements.edit_token.value = token(); form.dataset.serviceTotal = '0'; by('bookingErr').textContent = ''; renderEnumOptions(); form.elements.booking_channel.value = enumValues('channels').includes('Direct / Dashboard') ? 'Direct / Dashboard' : form.elements.booking_channel.value; form.elements.pickup_location.value = enumValues('locations').includes('สนามบินสุราษฎร์ธานี') ? 'สนามบินสุราษฎร์ธานี' : form.elements.pickup_location.value; form.elements.return_location.value = form.elements.pickup_location.value; carOptions(); bookingTimes();
   }
-  async function openBooking() {
+  async function openBooking(selection) {
     try {
       await Promise.all([
         fetchCars(),
         fetchBookingOptions().catch(function () {}),
         fetchRentalSettings(),
       ]);
-      resetBooking(); by('bookingModal').hidden = false;
+      if (!selection?.dates) {
+        lastBookings = Array.isArray(window.rows) ? window.rows : null;
+        by('avGap').value='0';
+      }
+      resetBooking();
+      if (selection?.dates) {
+        const form = by('bookingForm');
+        avFields.forEach(name=>{form.elements[name].value=selection.dates[name];});
+        by('bookingCar').value=selection.id;
+        if (!by('bookingCar').value) { alert('รถคันนี้ไม่พร้อมรับงานแล้ว'); return; }
+        by('bookingCar').dispatchEvent(new Event('change'));
+        toggleAvailability(false);
+        close('carsModal');
+      }
+      by('bookingModal').hidden = false;
     } catch (e) { alert(e.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้องหรือหมดสิทธิ์ กรุณาล็อกข้อมูลแล้วกรอกรหัสใหม่' : 'โหลดข้อมูลรถหรือเวลาผ่อนผันไม่สำเร็จ (HTTP ' + (e.status || 'เครือข่าย') + ') กรุณาลองใหม่'); }
   }
   async function openSettings() {
@@ -395,8 +506,25 @@
     by('bookingClose').onclick = function () { close('bookingModal'); }; by('bookingCancel').onclick = function () { close('bookingModal'); };
     by('bookingPreviewClose').onclick = closeBookingPreview; by('bookingPreviewCancel').onclick = closeBookingPreview;
     by('bookingTaxInvoice').addEventListener('change', function () { var row = by('bookingTaxCompanyRow'); row.hidden = !this.checked; if (!this.checked) by('bookingForm').elements.tax_company_name.value = ''; bookingTimes(); });
+    by('checkAvailability').onclick = () => toggleAvailability(true);
+    by('avRefresh').onclick = refreshAvailability;
+    by('avPane').onchange = renderAvailability;
+    by('avResults').onclick = function(e) {
+      const button = e.target.closest('[data-choose]');
+      if (!button || button.disabled) return;
+      const dates = chosenDates(), id = button.dataset.choose;
+      if (!FleetAvailability.range(dates)) return;
+      button.disabled = true;
+      openBooking({dates,id}).finally(()=>{button.disabled=false;});
+    };
+    function autoAvailability() {
+      if (!document.hidden && !by('carsModal').hidden && !by('avPane').hidden && !by('avRefresh').disabled) refreshAvailability();
+    }
+    document.addEventListener('visibilitychange', autoAvailability);
+    setInterval(autoAvailability,60000);
     function backToCars() {
       if (by('carsSave').disabled) return;
+      if (!by('avPane').hidden) { toggleAvailability(false); return; }
       if (by('carsForm').hidden) close('carsModal');
       else { resetCar(); showFleetForm(false); }
     }
@@ -445,6 +573,8 @@
       by('bookingSave').disabled = true;
       by('bookingErr').textContent = '';
       try {
+        const risk = bookingRisk(data,(await window.fetchRows()).map(window.prep),true);
+        if (risk && !await FleetAvailability.confirmRisk(data.car+'\n'+risk,'ดำเนินการต่อ')) return;
         var result = null;
         for (var attempt = 0; attempt < 2; attempt++) {
           var response = await fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Booking-Edit-Token': tokenValue }, body: JSON.stringify(data) });
@@ -458,7 +588,7 @@
             var c = result.conflict || {}, when = [c.pickup_date, c.pickup_time, 'ถึง', c.return_date, c.return_time].filter(Boolean).join(' ');
             var detail = c.booking_no || c.customer_name ? '\nรายการที่ทับ: ' + (c.booking_no || c.customer_name) : '\nระบบพบรายการในรถคันนี้ที่เวลาทับกัน';
             if (when) detail += '\nช่วงเวลา: ' + when;
-            if (!window.confirm('รถคันนี้มีรายการจองในช่วงเวลาเดียวกัน' + detail + '\n\nยืนยันบันทึกใบจองคิวซ้อนหรือไม่? รายการจะถูกทำเครื่องหมายไว้')) { by('bookingErr').textContent = 'ยกเลิกการบันทึกคิวซ้อนแล้ว'; return; }
+            if (!await FleetAvailability.confirmRisk('รถคันนี้มีรายการจองในช่วงเวลาเดียวกัน' + detail + '\n\nยืนยันบันทึกใบจองคิวซ้อนหรือไม่? รายการจะถูกทำเครื่องหมายไว้')) { by('bookingErr').textContent = 'ยกเลิกการบันทึกคิวซ้อนแล้ว'; return; }
             data.allow_overlap = true; continue;
           }
           throw Object.assign(new Error(result.error || 'บันทึกใบจองไม่สำเร็จ'), { status: response.status, detail: result });

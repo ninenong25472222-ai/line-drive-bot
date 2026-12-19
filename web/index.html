@@ -1109,7 +1109,7 @@ function updateEditCarStatus() {
   var car = calendarFleet.find(function (item) { return String(item.id) === id; });
   if (!car) { $('editCarStatus').textContent = 'ไม่พบรถในทะเบียนนี้ สามารถคงข้อมูลเดิมไว้หรือเลือกคันอื่น'; return; }
   var conflict = editCarConflict(car, { pickup_date: form.elements.pickup_date.value, pickup_time: form.elements.pickup_time.value, return_date: form.elements.return_date.value, return_time: form.elements.return_time.value });
-  if (conflict) $('editCarStatus').textContent = 'คิวชนกับ ' + (conflict.customer_name || conflict.booking_no || 'รายการจองอื่น') + ' — เปลี่ยนรถหรือเวลา';
+  if (conflict) $('editCarStatus').textContent = 'คิวอาจซ้อนกับ ' + (conflict.customer_name || conflict.booking_no || 'รายการจองอื่น') + ' — ตรวจสอบก่อนบันทึก';
   else if (!form.elements.pickup_date.value || !form.elements.pickup_time.value || !form.elements.return_date.value || !form.elements.return_time.value) $('editCarStatus').textContent = 'กรอกวันและเวลาให้ครบเพื่อยืนยันว่ารถว่าง';
   else $('editCarStatus').textContent = 'ไม่พบคิวชนในช่วงวันและเวลานี้';
 }
@@ -1126,7 +1126,7 @@ function renderEditCarPicker(row, selectedValue) {
   visibleCars.forEach(function (car) {
     var carId = String(car.id), unavailable = car.active === false || ['ซ่อม', 'งดใช้งาน'].includes(String(car.status || ''));
     var conflict = editCarConflict(car, { pickup_date: form.elements.pickup_date.value, pickup_time: form.elements.pickup_time.value, return_date: form.elements.return_date.value, return_time: form.elements.return_time.value });
-    var currentCar = carId === existing, disabled = unavailable || (Boolean(conflict) && !currentCar);
+    var disabled = unavailable;
     var status = unavailable ? ' · ' + (car.status || 'งดใช้งาน') : conflict ? ' · คิวชน' : ' · ว่าง';
     options.push('<option value="' + esc(carId) + '" data-car-label="' + esc(editCarLabel(car)) + '"' + (disabled ? ' disabled' : '') + '>' + esc(editCarDisplay(car) + status) + '</option>');
   });
@@ -2485,11 +2485,22 @@ $('editForm').addEventListener('submit', async function (e) {
   $('editSave').disabled = true;
   $('editErr').textContent = '';
   try {
-    var response = await fetch(CONFIG.EDIT_API_URL + '/' + encodeURIComponent(view.editingId), {
+    const editUrl = CONFIG.EDIT_API_URL + '/' + encodeURIComponent(view.editingId);
+    const sendEdit = body => fetch(editUrl, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'X-Booking-Edit-Token': token },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(body)
     });
+    var response = await sendEdit(payload);
+    if (response.status === 409) {
+      const warning = await response.clone().json().catch(()=>({}));
+      if (warning.confirmation_required && warning.conflict?.id) {
+        const c = warning.conflict;
+        if (!await FleetAvailability.confirmRisk('รถคันนี้มีคิวซ้อนกับ ' + (c.booking_no || c.customer_name || 'รายการอื่น') + '\n' +
+          [c.pickup_date,c.pickup_time,'→',c.return_date,c.return_time].join(' '))) return;
+        response = await sendEdit({...payload,allow_overlap:true,confirmed_conflict_id:c.id});
+      }
+    }
     if (!response.ok) { var detail = await response.json().catch(function () { return {}; }); throw Object.assign(new Error(detail.error || 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'), { status: response.status }); }
     var updated = await response.json();
     try { sessionStorage.setItem('rd_edit_token', token); } catch (e) {}
@@ -2653,8 +2664,9 @@ billRenderHistory();
 load();
 </script>
 <script src="/assets/dispatch.js?v=1"></script>
-<link rel="stylesheet" href="/assets/fleet.css?v=1">
-<script src="/booking-workspace.js?v=20261219-fleet" defer></script>
+<link rel="stylesheet" href="/assets/fleet.css?v=2">
+<script src="/assets/availability.js?v=1" defer></script>
+<script src="/booking-workspace.js?v=20261219-availability" defer></script>
 <script src="/assets/bill-ocr.js?v=20261118-1" defer></script>
 </body>
 </html>

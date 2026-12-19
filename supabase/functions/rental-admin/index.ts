@@ -414,7 +414,9 @@ async function updateBooking(req: Request, url: string, key: string, id: string)
       if (assignmentChanged || intervalChanged) {
         const candidates = await rest(url, key, `rental_bookings?car_id=eq.${encodeURIComponent(car.id)}&id=neq.${encodeURIComponent(id)}&duplicate_of=is.null&deletion_status=in.(active,restored)&status=not.in.(ยกเลิก,ผิดพลาด)&pickup_on=lte.${encodeURIComponent(returnDate)}&return_on=gte.${encodeURIComponent(pickupDate)}&select=id,pickup_date,pickup_time,return_date,return_time,customer_name,booking_no`);
         const conflict = (candidates || []).find((row: Record<string, unknown>) => dateOk(text(row.pickup_date)) && timeOk(text(row.pickup_time)) && dateOk(text(row.return_date)) && timeOk(text(row.return_time)) && overlaps(merged, row));
-        if (conflict) return response({ error: "รถคันนี้มีคิวจองซ้อนในช่วงเวลาที่เลือก", conflict }, 409);
+        const confirmed = Boolean(conflict?.id && input.allow_overlap === true && input.confirmed_conflict_id === conflict.id);
+        if (conflict && !confirmed) return response({ error: "รถคันนี้มีคิวจองซ้อนในช่วงเวลาที่เลือก", confirmation_required: true, conflict }, 409);
+        booking.allow_vehicle_overlap = confirmed;
       }
       booking.car_id = car.id;
       booking.car = `${car.model}${car.car_ref ? ` · ${car.car_ref}` : ""}`;

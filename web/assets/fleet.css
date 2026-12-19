@@ -1,3 +1,7 @@
+.avConfirm{max-width:min(420px,92vw);border:0;border-radius:18px;color:#143457;padding:22px}
+.avConfirm::backdrop{background:#112e4b99}
+.avConfirm p{white-space:pre-line;overflow-wrap:anywhere;background:#fff2df;border-radius:10px;padding:12px}
+.avConfirm .btn{margin-top:6px}
 #carsModal {align-items:center;z-index:120;background:#102d4b73}
 #carsModal [hidden],#carsModal[hidden]{display:none!important}
 #carsModal .carModal{width:min(850px,100%);margin:0;display:flex;flex-direction:column;max-height:93dvh;padding:0;overflow:hidden;background:#f4f8fc;--g:20px}
@@ -40,6 +44,41 @@
 #carsForm label{min-width:0;color:#284360;font-size:15px}
 #carsForm .modalFoot{background:white;position:sticky;bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid #dae4ef}
 #carsErr{color:#ad2323;padding-top:6px}
+#carsModal #checkAvailability{display:flex;align-items:center;justify-content:space-between;flex:none;margin:12px var(--g) 0;padding:13px 16px;border:0;border-radius:13px;text-align:left;background:#123b69;color:white;font-size:18px;font-weight:700}
+#checkAvailability span{font-size:14px;color:#ffdfad}
+#avPane{display:flex;flex-direction:column;min-height:0}
+.avDates{display:grid;grid-template-columns:1.2fr 1fr 1.2fr 1fr;gap:9px;padding:12px var(--g) 0}
+.avDates label{min-width:0;color:#195daa;font-weight:600;font-size:14px}
+.avDates label:nth-child(n+3){color:#a24a0e}
+.avDates input.ctl{display:block;padding:6px;margin-top:3px;box-sizing:border-box;max-width:100%;color:#12375e}
+.avBar,.avHelp,.avTotal,.avModel summary,#carsModal .avCar{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.avBar,.avHelp{font-size:14px;padding:6px var(--g);flex-wrap:wrap}
+.avBar select,#carsModal #avRefresh{font:inherit;color:#1154a0;background:white;border:1px solid #d1e0ee;border-radius:10px;min-height:40px;padding:4px 7px}
+.avHelp{color:#47637e;padding-block:0 8px}
+#avResults{overflow:auto;overscroll-behavior:contain;padding:0 var(--g) 22px}
+.avTotal{background:#153858;color:white;border-radius:13px;padding:13px 14px;font-size:14px;margin-bottom:10px;flex-wrap:wrap}
+.avTotal strong{font-size:17px}
+.avModel{margin:10px 0;background:white;border:1px solid #dbe5ef;border-radius:13px;overflow:clip}
+.avModel summary{cursor:pointer;background:#e2efff;font-weight:700;padding:12px}
+.avModel summary:before{content:'›';margin-right:3px;color:#2762ad}
+.avModel[open] summary:before{transform:rotate(90deg)}
+.avModel summary::-webkit-details-marker{display:none}
+.avModel span{flex:1;overflow-wrap:anywhere}
+.avModel small{display:block;font-size:13px;color:#516a82;font-weight:400}
+.avModel b{background:#fff;color:#135693;white-space:nowrap;border-radius:16px;padding:5px 10px;font-size:14px}
+#carsModal .avCar{border:0;width:100%;background:white;color:#143457;min-height:54px;padding:12px;text-align:left;border-top:1px solid #e4ebf3}
+#carsModal .avCar:disabled{cursor:default;background:#f3f5f8}
+.avCar .avFree{color:#086856;background:#def6ed}
+.avCar .avBusy{color:#a73a23;background:#ffebe5}
+.avWarn,#bookingConflict:not(:empty){color:#894508;background:#fff1d9;padding:10px 12px;font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
+.avWarn summary{cursor:pointer}
+.avWarn p{margin:6px 0}
+@media(max-width:720px){
+ .avDates{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);padding-top:8px;gap:4px 8px}
+ .avBar{font-size:13px}
+ #carsModal .avDates .ctl{min-height:40px}
+}
+@media(max-height:570px){#avPane{display:block;overflow-y:auto}#avResults{overflow:visible}}
 @media(max-width:640px){
  #carsModal{padding:0}
  #carsModal .carModal{--g:12px;border-radius:0;height:100dvh;max-height:100dvh;padding-top:env(safe-area-inset-top)}

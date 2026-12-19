@@ -86,6 +86,14 @@ test("date/time edits on an assigned car are checked for overlapping reservation
   }));
   assert.equal(response.status, 409);
   assert.equal(patchCount, 0);
+  assert.equal((await response.json()).confirmation_required, true);
+  const confirm = id => handler(new Request(`https://db.example/functions/v1/rental-admin/bookings/${row.id}`, {
+    method: "PATCH", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ pickup_date:"2026-11-10",pickup_time:"11:00",return_date:"2026-11-10",return_time:"13:00",allow_overlap:true,confirmed_conflict_id:id })
+  }));
+  assert.equal((await confirm("wrong")).status, 409);
+  assert.equal((await confirm(conflict.id)).status, 200);
+  assert.equal(patchCount, 1);
 });
 
 test("invalid calendar dates are rejected by the rental administrator API", async () => {
