@@ -6,6 +6,13 @@ const date='2026-12-22', span={pickup_date:date,return_date:date,pickup_time:'10
 const job={_p:date,_pt:'11:00',_r:date,_rt:'13:00',car_id:'1'};
 const pending={...job,car_id:null,car:'Toyota Yaris ATIV'};
 const count=(rows,gap)=>summarize(cars,rows,span,gap).available;
+test('legacy copies do not reserve an extra car, distinct assigned plates stay blocked',()=>{
+  const r={...pending,file_name:'reservation.pdf',booking_no:'AB123',customer_name:'Example'};
+  const assigned={...r,car_id:'1'};
+  assert.equal(count([r,r,assigned]),2);
+  assert.equal(count([assigned,{...r,car_id:'2'},r]),1);
+  assert.equal(summarize(cars,[assigned,{...r,booking_no:'Z'}],span).verify.length,1);
+});
 test('reserve unmatched models and concurrent shortages without double subtraction',()=>{
   const fleet=cars.concat({id:'5',model:'City',active:true});
   const city={...pending,car:'City'}, other={...pending,car:'Everest'};

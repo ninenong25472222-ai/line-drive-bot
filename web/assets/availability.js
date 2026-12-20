@@ -30,7 +30,8 @@
       return item;
     });
     const seen = new Set(), similar = new Map(), repeats = [], verify = [];
-    for (const row of rows) {
+    // Prefer the assigned record over older imported copies, never merge two plates.
+    for (const row of [...rows].sort((a,b)=>Number(!!b.car_id)-Number(!!a.car_id))) {
       if ((exclude && String(row.id)===String(exclude)) || row._inTrash || row._duplicate || row._cancelled ||
         row.duplicate_of || row._oth || /ยกเลิก|ผิดพลาด|cancel|error/i.test(row.status) ||
         (row.deletion_status && !['active','restored'].includes(row.deletion_status)) ||
@@ -41,11 +42,18 @@
       if (!(end>start)) { undated.push(row); continue; }
       if (start>=span.end+gap || end+gap<=span.start) continue;
       const file = row.drive_file_id || String(row.drive_url || '').match(/\/file\/d\/([\w-]+)/)?.[1];
-      const identity = JSON.stringify([start,end,modelKey(row.car),row.car_id || '',key(row.customer_name)]);
-      if (file) {
-        const signature = JSON.stringify([file,identity,row.booking_no || '']);
-        if (seen.has(signature)) { repeats.push(row); continue; }
-        seen.add(signature);
+      const identity = JSON.stringify([start,end,modelKey(row.car),key(row.customer_name)]);
+      const signatures = [];
+      if (file) signatures.push(JSON.stringify([file,identity,row.booking_no || '']));
+      if (row.file_name && row.booking_no && key(row.customer_name)) {
+        signatures.push(JSON.stringify(['reference',row.file_name,row.booking_no,identity]));
+      }
+      if (signatures.some(s=>seen.has(JSON.stringify([s,row.car_id || ''])))) {
+        repeats.push(row); continue;
+      }
+      for (const s of signatures) {
+        seen.add(JSON.stringify([s,row.car_id || '']));
+        seen.add(JSON.stringify([s,'']));
       }
       if (key(row.customer_name).length > 4 && row.booking_no) {
         const prior = similar.get(identity);
