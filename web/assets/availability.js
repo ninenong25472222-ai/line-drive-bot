@@ -29,6 +29,7 @@
       group.cars.push(item);
       return item;
     });
+    const seen = new Set(), similar = new Map(), repeats = [], verify = [];
     for (const row of rows) {
       if ((exclude && String(row.id)===String(exclude)) || row._inTrash || row._duplicate || row._cancelled ||
         row.duplicate_of || row._oth || /ยกเลิก|ผิดพลาด|cancel|error/i.test(row.status) ||
@@ -39,6 +40,18 @@
       const end = row._rt ? slot(row._r,row._rt) : slot(row._r,'00:00') + 86400000;
       if (!(end>start)) { undated.push(row); continue; }
       if (start>=span.end+gap || end+gap<=span.start) continue;
+      const file = row.drive_file_id || String(row.drive_url || '').match(/\/file\/d\/([\w-]+)/)?.[1];
+      const identity = JSON.stringify([start,end,modelKey(row.car),row.car_id || '',key(row.customer_name)]);
+      if (file) {
+        const signature = JSON.stringify([file,identity,row.booking_no || '']);
+        if (seen.has(signature)) { repeats.push(row); continue; }
+        seen.add(signature);
+      }
+      if (key(row.customer_name).length > 4 && row.booking_no) {
+        const prior = similar.get(identity);
+        if (prior && prior !== row.booking_no) verify.push([prior,row.booking_no]);
+        similar.set(identity,row.booking_no);
+      }
       const entry = {row,start,end:end+gap, label:!row._pt || !row._rt ? 'เวลาไม่ครบ' :
         start>=span.end || end<=span.start ? 'เว้นล้างรถ' :
         start<=now && now<end ? 'เช่าอยู่' : 'ติดจอง'};
@@ -60,12 +73,28 @@
       }
       group.free = group.cars.filter(x=>x.state==='ว่าง').length;
       group.demand = peak(group.pending);
+      group.shortage = Math.max(0,group.demand-group.free);
       group.available = Math.max(0,group.free-group.demand);
       group.busy = group.cars.filter(x=>!x.blocked && x.conflicts.length).length;
       group.off = group.cars.length-group.free-group.busy;
       group.cars.sort((a,b)=>Number(b.state==='ว่าง')-Number(a.state==='ว่าง'));
     }
-    return {groups,unknown,undated,available:groups.reduce((n,g)=>n+g.available,0)};
+    // Reserve across the fleet only when demand exceeds the model's free pool.
+    // A return frees capacity before a simultaneous pickup.
+    const events = [];
+    for (const g of [...groups,{pending:unknown,free:0}]) {
+      for (const e of g.pending) events.push([e.start,1,g],[e.end,-1,g]);
+    }
+    const active = new Map();
+    let reserve = 0, overflow = 0;
+    for (const [,delta,g] of events.sort((a,b)=>a[0]-b[0] || a[1]-b[1])) {
+      const n = active.get(g) || 0;
+      active.set(g,n+delta);
+      overflow += Math.max(0,n+delta-g.free)-Math.max(0,n-g.free);
+      reserve = Math.max(reserve,overflow);
+    }
+    const modelFree = groups.reduce((n,g)=>n+g.available,0);
+    return {groups,unknown,undated,repeats,verify,reserve,modelFree,available:Math.max(0,modelFree-reserve)};
   }
   function confirmRisk(message, action='ยืนยันจองซ้อน') {
     const dialog = document.createElement('dialog');

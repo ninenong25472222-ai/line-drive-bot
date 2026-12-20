@@ -374,9 +374,13 @@
     }
     const groups = report.groups.filter(g=>!by('avOnly').checked || g.available>0);
     const unresolved = report.unknown.length + report.undated.length;
-    const pending = report.groups.reduce((n,g)=>n+g.pending.length,0);
+    const pending = report.groups.reduce((n,g)=>n+g.pending.length,report.unknown.length);
     panel.innerHTML = '<div class="avTotal"><strong>รับเพิ่มได้ประมาณ ' + report.available + ' / ' + cars.length + ' คัน</strong><span>รอจัดรถ ' + pending + ' งาน</span></div>' +
-      (unresolved ? '<details class="avWarn"><summary>ตรวจเพิ่ม ' + unresolved + ' รายการที่ยังไม่นับในยอด</summary>' +
+      (report.reserve ? '<div class="avWarn">ว่างตามรุ่น '+report.modelFree+' คัน · ต้องหารถทดแทนพร้อมกันสูงสุด '+report.reserve+' คัน (หักจากยอดรวมแล้ว ยังไม่ระบุทะเบียน)' +
+        report.groups.filter(g=>g.shortage).map(g=>'<p>'+esc(g.name)+' · ขาดสูงสุด '+g.shortage+' คัน</p>').join('')+'</div>' : '') +
+      (report.repeats.length ? '<p>นับไฟล์และคิวเดียวกันครั้งเดียว · ตัดซ้ำ '+report.repeats.length+' รายการ</p>' : '') +
+      report.verify.map(pair=>'<p class="avWarn">ชื่อ รุ่น และเวลาตรงกัน แต่เลขจองต่างกัน · ยังนับแยก '+esc(pair.join(' / '))+'</p>').join('') +
+      (unresolved ? '<details class="avWarn"><summary>รอยืนยันรุ่น '+report.unknown.length+' งาน (กันยอดแล้ว) · วันที่ไม่ครบ ยังไม่นับ '+report.undated.length+' งาน</summary>' +
         report.unknown.map(e=>'<p>'+esc(e.row.car || 'ไม่ทราบรุ่น')+' · '+esc(scheduleText(e))+'</p>').join('') +
         (report.undated.length ? '<p>วันที่ไม่ครบ ' + report.undated.length + ' รายการ · ' + report.undated.map(r=>esc(r.booking_no || r.car || r.file_name || 'ไม่ระบุ')).join(', ')+'</p>' : '') +
         '</details>' : '') +
@@ -384,7 +388,7 @@
         const busy = g.busy ? ' · ติดคิว '+g.busy : '';
         const off = g.off ? ' · ไม่พร้อม '+g.off : '';
         const wait = g.pending.length ? ' · รอจัดรถพร้อมกันสูงสุด '+g.demand : '';
-        return '<details class="avModel" open><summary><span>'+esc(g.name)+'<small>ทั้งหมด '+g.cars.length+busy+off+wait+'</small></span><b>ว่าง '+g.available+' คัน</b></summary>' +
+        return '<details class="avModel" open><summary><span>'+esc(g.name)+'<small>ทั้งหมด '+g.cars.length+busy+off+wait+'</small></span><b>'+(report.reserve?'ก่อนจัดทดแทน ':'ว่าง ')+g.available+' คัน</b></summary>' +
           (g.pending.length ? '<div class="avWarn">หักยอดรอจัดรถแล้ว · ทะเบียนที่ยังไม่มีคิวเป็นตัวเลือกแทนกันได้' +
             g.pending.map(e=>'<p>'+esc(scheduleText(e))+'</p>').join('')+'</div>' : '') +
           g.cars.map(item=>{
@@ -442,6 +446,7 @@
       if (!item) continue;
       const notes = item.conflicts.filter(e=>!beforeSubmit || !e.row.car_id || e.label==='เว้นล้างรถ' || e.label==='เวลาไม่ครบ').map(e=>e.label+' · '+scheduleText(e));
       if (item.state==='ตรวจสถานะรถ') notes.push('สถานะรถ: '+item.car.status);
+      if (report.reserve) notes.push('ต้องจัดรถทดแทนสูงสุด '+report.reserve+' คัน · ทั้งคลังเหลือประมาณ '+report.available+' คัน');
       if (group.pending.length) notes.push('รอจัดทะเบียน '+group.pending.length+' งาน · รับเพิ่มได้ประมาณ '+group.available+' คัน');
       return notes.join('\n');
     }

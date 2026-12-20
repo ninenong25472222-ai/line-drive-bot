@@ -6,6 +6,22 @@ const date='2026-12-22', span={pickup_date:date,return_date:date,pickup_time:'10
 const job={_p:date,_pt:'11:00',_r:date,_rt:'13:00',car_id:'1'};
 const pending={...job,car_id:null,car:'Toyota Yaris ATIV'};
 const count=(rows,gap)=>summarize(cars,rows,span,gap).available;
+test('reserve unmatched models and concurrent shortages without double subtraction',()=>{
+  const fleet=cars.concat({id:'5',model:'City',active:true});
+  const city={...pending,car:'City'}, other={...pending,car:'Everest'};
+  const calc=rows=>summarize(fleet,rows,span);
+  assert.equal(calc([city,city,other]).available,1);
+  assert.equal(calc([city,city,{...other,_pt:'13:00',_rt:'15:00'}]).available,2);
+  assert.equal(calc([other,{...other,_oth:true}]).available,3);
+  assert.equal(calc([other,other,other,other,other]).available,0);
+});
+test('only collapse identical Drive bookings; different references require review',()=>{
+  const r={...pending,drive_url:'https://drive.google.com/file/d/abc/view',customer_name:'Example',booking_no:'X'};
+  const result=summarize(cars,[r,{...r,id:'copy'},{...r,booking_no:'Y'}],span);
+  assert.equal(result.repeats.length,1);
+  assert.deepEqual(result.verify,[['X','Y']]);
+  assert.equal(result.available,1);
+});
 test('assigned vehicle counts once even with overlapping reservations; maintenance excluded',()=>{
   assert.equal(count([job,job]),2);
   assert.equal(count([{...pending,car:'AB2'},job]),1);
