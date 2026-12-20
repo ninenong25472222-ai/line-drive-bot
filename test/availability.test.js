@@ -30,7 +30,9 @@ test('only collapse identical Drive bookings; different references require revie
   assert.equal(result.available,1);
 });
 test('assigned vehicle counts once even with overlapping reservations; maintenance excluded',()=>{
-  assert.equal(count([job,job]),2);
+  assert.equal(count([job,{...job,booking_no:'different'}]),1);
+  assert.equal(count([job,{...job,_pt:'13:00',_rt:'15:00'}]),2);
+  assert.equal(count([job,{...job,car_id:'4'}]),1);
   assert.equal(count([{...pending,car:'AB2'},job]),1);
   assert.equal(count([{...job,_rt:'10:00',_pt:'09:00'}]),3);
   assert.equal(count([{...job,_pt:'18:00',_rt:'19:00'}],30),2);

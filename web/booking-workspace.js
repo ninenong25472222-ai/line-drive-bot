@@ -377,7 +377,8 @@
     const pending = report.groups.reduce((n,g)=>n+g.pending.length,report.unknown.length);
     panel.innerHTML = '<div class="avTotal"><strong>รับเพิ่มได้ประมาณ ' + report.available + ' / ' + cars.length + ' คัน</strong><span>รอจัดรถ ' + pending + ' งาน</span></div>' +
       (report.reserve ? '<div class="avWarn">ว่างตามรุ่น '+report.modelFree+' คัน · ต้องหารถทดแทนพร้อมกันสูงสุด '+report.reserve+' คัน (หักจากยอดรวมแล้ว ยังไม่ระบุทะเบียน)' +
-        report.groups.filter(g=>g.shortage).map(g=>'<p>'+esc(g.name)+' · ขาดสูงสุด '+g.shortage+' คัน</p>').join('')+'</div>' : '') +
+        report.groups.filter(g=>g.shortage).map(g=>'<p>'+esc(g.name)+' · ขาดสูงสุด '+g.shortage+' คัน</p>').join('')+
+        report.groups.flatMap(g=>g.cars).filter(i=>i.shortage).map(i=>'<p>'+esc(i.car.model+' '+(i.car.license_plate || i.car.car_ref || ''))+' · '+(i.blocked?'รถไม่พร้อม':'จองซ้อน')+' ต้องจัดเพิ่มสูงสุด '+i.shortage+' คัน</p>').join('')+'</div>' : '') +
       (report.repeats.length ? '<p>นับไฟล์และคิวเดียวกันครั้งเดียว · ตัดซ้ำ '+report.repeats.length+' รายการ</p>' : '') +
       report.verify.map(pair=>'<p class="avWarn">ชื่อ รุ่น และเวลาตรงกัน แต่เลขจองต่างกัน · ยังนับแยก '+esc(pair.join(' / '))+'</p>').join('') +
       (unresolved ? '<details class="avWarn"><summary>รอยืนยันรุ่น '+report.unknown.length+' งาน (กันยอดแล้ว) · วันที่ไม่ครบ ยังไม่นับ '+report.undated.length+' งาน</summary>' +

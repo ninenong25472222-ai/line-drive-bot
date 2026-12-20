@@ -90,6 +90,11 @@
     // Reserve across the fleet only when demand exceeds the model's free pool.
     // A return frees capacity before a simultaneous pickup.
     const events = [];
+    for (const item of items) {
+      const capacity = {free:item.blocked ? 0 : 1};
+      item.shortage = Math.max(0,peak(item.conflicts)-capacity.free);
+      for (const e of item.conflicts) events.push([e.start,1,capacity],[e.end,-1,capacity]);
+    }
     for (const g of [...groups,{pending:unknown,free:0}]) {
       for (const e of g.pending) events.push([e.start,1,g],[e.end,-1,g]);
     }
