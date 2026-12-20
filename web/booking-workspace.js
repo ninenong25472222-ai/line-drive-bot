@@ -382,6 +382,7 @@
       (report.repeats.length ? '<p>นับไฟล์และคิวเดียวกันครั้งเดียว · ตัดซ้ำ '+report.repeats.length+' รายการ</p>' : '') +
       (report.merged?.length ? '<details class="avWarn"><summary>LINE + AppSheet · นับครั้งเดียว '+report.merged.length+' คู่</summary>'+
         report.merged.map(pair=>'<p>LINE '+esc(pair[0])+' · AppSheet '+esc(pair[1])+'</p>').join('')+'</details>' : '') +
+      (report.merged?.some(pair=>pair.linkedPdf) ? '<p class="avWarn">ใบจองอ้างอิงไฟล์เดียวกัน · รับ 13:00 น. โปรดยืนยันรุ่นรถและจุดคืน เพราะเอกสารสองฉบับระบุไม่ตรงกัน</p>' : '') +
       report.verify.map(pair=>'<p class="avWarn">ชื่อ รุ่น และเวลาตรงกัน แต่เลขจองต่างกัน · ยังนับแยก '+esc(pair.join(' / '))+'</p>').join('') +
       (unresolved ? '<details class="avWarn"><summary>รอยืนยันรุ่น '+report.unknown.length+' งาน (กันยอดแล้ว) · วันที่ไม่ครบ ยังไม่นับ '+report.undated.length+' งาน</summary>' +
         report.unknown.map(e=>'<p>'+esc(e.row.car || 'ไม่ทราบรุ่น')+' · '+esc(scheduleText(e))+'</p>').join('') +
@@ -408,8 +409,9 @@
     by('avRefresh').disabled = true;
     try {
       const [, bookings] = await Promise.all([fetchCars(),window.fetchRows()]);
+      const prepared = await FleetAvailability.prepare(bookings.map(window.prep));
       if (version !== avVersion || by('avPane').hidden) return;
-      lastBookings = bookings.map(window.prep);
+      lastBookings = prepared;
       const box = by('avResults');
       const collapsed = [...box.querySelectorAll('.avModel:not([open])')].map(el=>el.querySelector('summary span').firstChild.textContent);
       const scroll = box.scrollTop;
@@ -477,7 +479,7 @@
         fetchRentalSettings(),
       ]);
       if (!selection?.dates) {
-        lastBookings = Array.isArray(window.rows) ? window.rows : null;
+        lastBookings = Array.isArray(window.rows) ? await FleetAvailability.prepare(window.rows) : null;
         by('avGap').value='0';
       }
       resetBooking();
@@ -581,7 +583,7 @@
       by('bookingSave').disabled = true;
       by('bookingErr').textContent = '';
       try {
-        const risk = bookingRisk(data,(await window.fetchRows()).map(window.prep),true);
+        const risk = bookingRisk(data,await FleetAvailability.prepare((await window.fetchRows()).map(window.prep)),true);
         if (risk && !await FleetAvailability.confirmRisk(data.car+'\n'+risk,'ดำเนินการต่อ')) return;
         var result = null;
         for (var attempt = 0; attempt < 2; attempt++) {

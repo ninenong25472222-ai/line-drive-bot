@@ -25,11 +25,35 @@
     const digits = raw.replace(/\D/g,'').replace(/^66(?=[689]\d{8}$)/,'0');
     return /^\d{9,15}$/.test(digits) && !/^(\d)\1+$/.test(digits) ? digits : '';
   }
+  // The AppSheet PDF cites this exact Drive document. Keep identifiers out of public assets.
+  const verifiedDocs = {
+    appsheet:'48ec4f04e3f991427747e62fdafa0696fb08c82bf0073c4349bb44d681ed7503',
+    line:'583b79b244705eb67a8a2c7bb2ab72513c55cfca5c5bb44430979119f848def3'
+  };
+  async function prepare(rows, docs=verifiedDocs) {
+    return Promise.all(rows.map(async row=>{
+      const source=origin(row);
+      if (!source || row._p!=='2026-12-28' || row._r!=='2027-01-09' ||
+          row._rt!=='19:00' || (row._pt && row._pt!=='13:00') || !globalThis.crypto?.subtle) return row;
+      const ref=source==='appsheet' ? row.id :
+        row.drive_file_id || String(row.drive_url || '').match(/\/file\/d\/([\w-]+)/)?.[1];
+      if (!ref) return row;
+      const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ref+'|'+row.booking_no));
+      if (Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')!==docs[source]) return row;
+      return {...row,_pt:'13:00',_linkedPdf:true};
+    }));
+  }
   // Only reconcile unambiguous pairs after removing legacy copies. Never edit source rows.
   function reconcile(entries, merged) {
     const buckets = new Map(), skip = new Set();
     for (const entry of entries) {
       const {row,identity,source} = entry;
+      if (row._linkedPdf && key(row.customer_name)) {
+        const id='pdf:'+key(row.customer_name);
+        if (!buckets.has(id)) buckets.set(id,[]);
+        buckets.get(id).push(entry);
+        continue;
+      }
       const phone = contact(row);
       if (!source || !phone || !row._pt || !row._rt || !key(row.booking_no) ||
           !modelKey(row.car) || /^(unknown|ไม่ระบุรุ่น|ไม่ทราบรุ่น)$/.test(modelKey(row.car)) ||
@@ -44,6 +68,7 @@
       if (line.row.car_id && app.row.car_id && String(line.row.car_id)!==String(app.row.car_id)) continue;
       skip.add(app.row.car_id && !line.row.car_id ? line : app);
       merged.push([line.row.booking_no,app.row.booking_no]);
+      if (line.row._linkedPdf) merged[merged.length-1].linkedPdf=true;
     }
     return entries.filter(entry=>!skip.has(entry));
   }
@@ -157,5 +182,5 @@
       dialog.showModal();
     });
   }
-  root.FleetAvailability = {summarize,range,confirmRisk};
+  root.FleetAvailability = {summarize,range,confirmRisk,prepare};
 })(typeof window==='undefined'?module.exports:window);
