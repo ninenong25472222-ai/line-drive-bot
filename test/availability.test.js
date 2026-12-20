@@ -6,6 +6,33 @@ const date='2026-12-22', span={pickup_date:date,return_date:date,pickup_time:'10
 const job={_p:date,_pt:'11:00',_r:date,_rt:'13:00',car_id:'1'};
 const pending={...job,car_id:null,car:'Toyota Yaris ATIV'};
 const count=(rows,gap)=>summarize(cars,rows,span,gap).available;
+const line=Object.freeze({...pending,_src:'LINE / Partner',booking_no:'L',customer_name:'Test Driver',customer_phone:'+66 81 234 5678',car_id:'1',file_name:'a.pdf'});
+const app=Object.freeze({...line,_src:'AppSheet / CarRental_System',booking_no:'A',customer_name:'TEST DRIVER',customer_phone:'0812345678',car_id:null});
+test('one LINE and AppSheet pair plus legacy copies use one assigned vehicle',()=>{
+  const legacy={...line,_src:'LINE / legacy Booking',car_id:null};
+  const r=summarize(cars,Object.freeze([app,legacy,line,legacy]),span);
+  assert.deepEqual(r.merged,[['L','A']]);
+  assert.equal(r.repeats.length,2);
+  assert.equal(r.available,2);
+  assert.equal(r.verify.length,0);
+  assert.equal(r.groups[0].cars.find(i=>i.car.id==='1').conflicts[0].row,line);
+  assert.equal(app.car_id,null);
+});
+test('prefer AppSheet when assigned; reserve one unmatched model if neither assigned',()=>{
+  const assigned={...app,car_id:'2'};
+  const r=summarize(cars,[{...line,car_id:null},assigned],span);
+  assert.equal(r.groups[0].cars.find(i=>i.car.id==='2').conflicts[0].row,assigned);
+  assert.equal(r.available,2);
+  assert.equal(summarize(cars,[line,app].map(x=>({...x,car:'Yaris',car_id:null})),span).reserve,1);
+});
+test('missing or conflicting fields and ambiguous pairs remain separate',()=>{
+  for(const diff of [{car_id:'2'},{_src:'LINE'},{customer_name:'Different Driver'},{customer_phone:'0912345678'},
+    {customer_phone:''},{_pt:''},{_rt:''},{_pt:'11:01'},{_rt:'13:01'},{car:'Yaris Cross'},{booking_no:''},{status:'ยกเลิก'}]){
+    assert.equal(summarize(cars,[line,{...app,...diff}],span).merged.length,0,JSON.stringify(diff));
+  }
+  assert.equal(summarize(cars,[line,app,{...app,booking_no:'B'}],span).merged.length,0);
+  assert.equal(count([line,{...app,car_id:'2'}]),1);
+});
 test('legacy copies do not reserve an extra car, distinct assigned plates stay blocked',()=>{
   const r={...pending,file_name:'reservation.pdf',booking_no:'AB123',customer_name:'Example'};
   const assigned={...r,car_id:'1'};

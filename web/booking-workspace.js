@@ -380,6 +380,8 @@
         report.groups.filter(g=>g.shortage).map(g=>'<p>'+esc(g.name)+' · ขาดสูงสุด '+g.shortage+' คัน</p>').join('')+
         report.groups.flatMap(g=>g.cars).filter(i=>i.shortage).map(i=>'<p>'+esc(i.car.model+' '+(i.car.license_plate || i.car.car_ref || ''))+' · '+(i.blocked?'รถไม่พร้อม':'จองซ้อน')+' ต้องจัดเพิ่มสูงสุด '+i.shortage+' คัน</p>').join('')+'</div>' : '') +
       (report.repeats.length ? '<p>นับไฟล์และคิวเดียวกันครั้งเดียว · ตัดซ้ำ '+report.repeats.length+' รายการ</p>' : '') +
+      (report.merged?.length ? '<details class="avWarn"><summary>LINE + AppSheet · นับครั้งเดียว '+report.merged.length+' คู่</summary>'+
+        report.merged.map(pair=>'<p>LINE '+esc(pair[0])+' · AppSheet '+esc(pair[1])+'</p>').join('')+'</details>' : '') +
       report.verify.map(pair=>'<p class="avWarn">ชื่อ รุ่น และเวลาตรงกัน แต่เลขจองต่างกัน · ยังนับแยก '+esc(pair.join(' / '))+'</p>').join('') +
       (unresolved ? '<details class="avWarn"><summary>รอยืนยันรุ่น '+report.unknown.length+' งาน (กันยอดแล้ว) · วันที่ไม่ครบ ยังไม่นับ '+report.undated.length+' งาน</summary>' +
         report.unknown.map(e=>'<p>'+esc(e.row.car || 'ไม่ทราบรุ่น')+' · '+esc(scheduleText(e))+'</p>').join('') +

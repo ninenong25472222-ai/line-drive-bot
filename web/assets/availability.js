@@ -16,6 +16,37 @@
     }
     return max;
   }
+  function origin(row) {
+    return String(row._src || row.source_label || row.source || '').trim().match(/^(line|appsheet)(?=$|[\s/])/i)?.[1].toLowerCase() || '';
+  }
+  function contact(row) {
+    const raw = String(row.customer_phone || '').trim();
+    if (!/^\+?[\d\s().-]+$/.test(raw)) return '';
+    const digits = raw.replace(/\D/g,'').replace(/^66(?=[689]\d{8}$)/,'0');
+    return /^\d{9,15}$/.test(digits) && !/^(\d)\1+$/.test(digits) ? digits : '';
+  }
+  // Only reconcile unambiguous pairs after removing legacy copies. Never edit source rows.
+  function reconcile(entries, merged) {
+    const buckets = new Map(), skip = new Set();
+    for (const entry of entries) {
+      const {row,identity,source} = entry;
+      const phone = contact(row);
+      if (!source || !phone || !row._pt || !row._rt || !key(row.booking_no) ||
+          !modelKey(row.car) || /^(unknown|ไม่ระบุรุ่น|ไม่ทราบรุ่น)$/.test(modelKey(row.car)) ||
+          key(row.customer_name).length < 5 || /^(unknown|ไม่ระบุ|ไม่พบชื่อ)/.test(key(row.customer_name))) continue;
+      const id = JSON.stringify([identity,phone]);
+      if (!buckets.has(id)) buckets.set(id,[]);
+      buckets.get(id).push(entry);
+    }
+    for (const pair of buckets.values()) {
+      if (pair.length !== 2 || pair[0].source === pair[1].source) continue;
+      const [line,app] = pair[0].source === 'line' ? pair : [pair[1],pair[0]];
+      if (line.row.car_id && app.row.car_id && String(line.row.car_id)!==String(app.row.car_id)) continue;
+      skip.add(app.row.car_id && !line.row.car_id ? line : app);
+      merged.push([line.row.booking_no,app.row.booking_no]);
+    }
+    return entries.filter(entry=>!skip.has(entry));
+  }
   function summarize(cars, rows, dates, minutes=0, exclude='', now=Date.now()) {
     const span = range(dates);
     if (!span) return null;
@@ -30,6 +61,7 @@
       return item;
     });
     const seen = new Set(), similar = new Map(), repeats = [], verify = [];
+    const entries = [], merged = [];
     // Prefer the assigned record over older imported copies, never merge two plates.
     for (const row of [...rows].sort((a,b)=>Number(!!b.car_id)-Number(!!a.car_id))) {
       if ((exclude && String(row.id)===String(exclude)) || row._inTrash || row._duplicate || row._cancelled ||
@@ -42,19 +74,23 @@
       if (!(end>start)) { undated.push(row); continue; }
       if (start>=span.end+gap || end+gap<=span.start) continue;
       const file = row.drive_file_id || String(row.drive_url || '').match(/\/file\/d\/([\w-]+)/)?.[1];
-      const identity = JSON.stringify([start,end,modelKey(row.car),key(row.customer_name)]);
+      const source = origin(row);
+      const identity = JSON.stringify([start,end,modelKey(row.car),String(row.customer_name || '').trim().toLowerCase().replace(/\s+/g,' ')]);
       const signatures = [];
       if (file) signatures.push(JSON.stringify([file,identity,row.booking_no || '']));
       if (row.file_name && row.booking_no && key(row.customer_name)) {
         signatures.push(JSON.stringify(['reference',row.file_name,row.booking_no,identity]));
       }
-      if (signatures.some(s=>seen.has(JSON.stringify([s,row.car_id || ''])))) {
+      if (signatures.some(s=>seen.has(JSON.stringify([source,s,row.car_id || ''])))) {
         repeats.push(row); continue;
       }
       for (const s of signatures) {
-        seen.add(JSON.stringify([s,row.car_id || '']));
-        seen.add(JSON.stringify([s,'']));
+        seen.add(JSON.stringify([source,s,row.car_id || '']));
+        seen.add(JSON.stringify([source,s,'']));
       }
+      entries.push({row,start,end,identity,source});
+    }
+    for (const {row,start,end,identity} of reconcile(entries,merged)) {
       if (key(row.customer_name).length > 4 && row.booking_no) {
         const prior = similar.get(identity);
         if (prior && prior !== row.booking_no) verify.push([prior,row.booking_no]);
@@ -107,7 +143,7 @@
       reserve = Math.max(reserve,overflow);
     }
     const modelFree = groups.reduce((n,g)=>n+g.available,0);
-    return {groups,unknown,undated,repeats,verify,reserve,modelFree,available:Math.max(0,modelFree-reserve)};
+    return {groups,unknown,undated,repeats,merged,verify,reserve,modelFree,available:Math.max(0,modelFree-reserve)};
   }
   function confirmRisk(message, action='ยืนยันจองซ้อน') {
     const dialog = document.createElement('dialog');
