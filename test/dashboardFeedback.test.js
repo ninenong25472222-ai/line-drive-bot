@@ -134,6 +134,30 @@ test('missing accounting file replaces progress with an error, never success',as
   assert.equal(m.$('billingModal').inert,false);
 });
 
+test('compact vehicle warning hides stale conflicts and keeps the confirmation text intact',()=>{
+  const src=require('node:fs').readFileSync(require.resolve('../web/booking-workspace.js'),'utf8');
+  const box={}, title={}, detail={};
+  const item={car:{id:'car'},conflicts:[{label:'เช่าอยู่',row:{}}]};
+  const summary={groups:[{cars:[item],pending:[{}],available:0}],reserve:7,available:3};
+  const ctx={by:id=>({bookingConflict:box,bookingRiskTitle:title,bookingRiskDetail:detail})[id],
+    cars:[],gapMinutes:()=>0,FleetAvailability:{summarize:()=>summary},scheduleText:()=>'DEMO'};
+  vm.runInNewContext(src.slice(src.indexOf('function bookingRisk('),src.indexOf('function bookingTimes(')),ctx);
+  const risk=ctx.bookingRisk({car_id:'car'},[]);
+  ctx.updateBookingWarning(risk);
+  assert.equal(box.open,false);
+  assert.equal(box.hidden,false);
+  assert.equal(title.textContent,'รถคันนี้ติดคิว 1 งาน');
+  assert.equal(detail.textContent.split('\n').length,3);
+  assert.equal(ctx.bookingRisk({car_id:'car'},[],true),detail.textContent);
+  box.open=true;
+  ctx.updateBookingWarning(risk);
+  assert.equal(box.open,true);
+  ctx.updateBookingWarning(ctx.bookingRisk({car_id:'other'},[]));
+  assert.equal(box.hidden,true);
+  assert.equal(box.open,false);
+  assert.equal(detail.textContent,'');
+});
+
 test('success opens a centered result and closes automatically', () => {
   const {show,dialog,timers}=feedback();
   show(true,'บันทึกใบจองสำเร็จ','เลขจอง DEMO');

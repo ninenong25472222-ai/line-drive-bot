@@ -70,7 +70,15 @@
 #carsModal .avCar:disabled{cursor:default;background:#f3f5f8}
 .avCar .avFree{color:#086856;background:#def6ed}
 .avCar .avBusy{color:#a73a23;background:#ffebe5}
-.avWarn,#bookingConflict:not(:empty){color:#894508;background:#fff1d9;padding:10px 12px;font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
+.avWarn{color:#894508;background:#fff1d9;padding:10px 12px;font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
+#bookingConflict{margin-top:8px;border-top:1px solid #c9dfef;color:#914007;font-size:14px}
+#bookingConflict[hidden]{display:none}
+#bookingConflict summary{display:flex;align-items:center;gap:8px;min-height:42px;cursor:pointer;list-style:none;font-weight:600}
+#bookingConflict summary::-webkit-details-marker{display:none}
+#bookingConflict summary:before{content:'!';display:grid;place-items:center;background:#a74706;color:white;border-radius:50%;width:17px;height:17px;font:700 13px Arial}
+#bookingConflict summary:after{content:'';margin:0 5px 4px auto;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#bookingConflict[open] summary:after{transform:rotate(225deg);margin-bottom:-3px}
+#bookingRiskDetail{white-space:pre-line;overflow-wrap:anywhere;line-height:1.65;color:#334e68;padding-bottom:4px}
 .avWarn summary{cursor:pointer}
 .avWarn p{margin:6px 0}
 @media(max-width:720px){
