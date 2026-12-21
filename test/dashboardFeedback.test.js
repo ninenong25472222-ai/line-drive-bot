@@ -73,6 +73,67 @@ test('retry after overlap shows loading again; missing ID produces error',async(
   assert.equal(m.fields.bookingSave.disabled,false);
 });
 
+function mockIssue(type,missingCopy=false) {
+  const {fields,dialog,show}=feedback();
+  const $=id=>fields[id]||={value:'',textContent:'100.00'};
+  const types=vm.runInNewContext(html.match(/var BILL_DOCUMENT_TYPES = (.*);/)[0]+' BILL_DOCUMENT_TYPES');
+  $('billType').value=types[type];
+  $('billDate').value='2026-12-20';
+  $('billClientName').value='Demo';
+  $('billPaid').checked=$('billVat').checked=$('billVatConfirmed').checked=true;
+  const steps=[],posts=[];
+  let release;
+  const upload=new Promise(resolve=>{release=resolve;});
+  const ctx={$,BILL_DOCUMENT_TYPES:types,TextEncoder,crypto:require('node:crypto').webcrypto,
+    billIssued:false,billBookingId:null,billCorrection:null,editToken:()=>true,
+    billCalculate(){},billSetCorrection(){},billCheckCorrection(){},billSwitchTab(){},
+    billSyncDocument(){},billDriveLink:()=>'',loadHtml2Pdf(){},billPdfForArchive:async label=>label,
+    sessionStorage:{getItem(){},setItem(){},removeItem(){}},
+    billSnapshot:()=>({type:types[type],date:$('billDate').value}),
+    showIssueFeedback(...args){show(...args);steps.push(args);},
+    async billPost(data){
+      posts.push(data.action || 'save');
+      const doc={id:data.requestId,document_number:'TEST-01',status:'draft'};
+      if(data.action==='reserve') return {document:doc};
+      await upload;
+      return {document:{...doc,status:'issued',customer_file_id:'customer',accounting_file_id:missingCopy?'':'accounting'}};
+    }};
+  const start=html.indexOf('async function billIssueToDrive()');
+  vm.runInNewContext(html.slice(start,html.indexOf('\n}',start)+2),ctx);
+  return {dialog,steps,posts,$,release,send:ctx.billIssueToDrive};
+}
+
+for(const type of ['quote','invoice','receipt','tax_invoice']){
+  test(type+' stays pending until both PDFs have been acknowledged',async()=>{
+    const m=mockIssue(type);
+    const pending=m.send();
+    await m.send();
+    assert.equal(m.dialog.dataset.result,'pending');
+    assert.equal(m.$('billIssue').disabled,true);
+    m.release();
+    await pending;
+    assert.deepEqual(m.posts,['reserve','save']);
+    assert.deepEqual(m.steps.map(step=>step[0]),[null,null,null,null,null,true]);
+    assert.match(m.steps[2][2],/PDF สำหรับลูกค้า/);
+    assert.match(m.steps[3][2],/PDF สำหรับบัญชี/);
+    assert.match(m.steps[4][2],/Google Drive/);
+    assert.equal(m.dialog.dataset.result,'success');
+    assert.match(m.$('issueDetail').textContent,/TEST-01/);
+    assert.equal(m.$('billingModal').inert,false);
+    assert.equal(m.$('billIssue').disabled,false);
+  });
+}
+
+test('missing accounting file replaces progress with an error, never success',async()=>{
+  const m=mockIssue('tax_invoice',true);
+  m.release();
+  await m.send();
+  assert.equal(m.dialog.dataset.result,'error');
+  assert.equal(m.steps.some(([ok])=>ok===true),false);
+  assert.equal(m.$('billIssue').disabled,false);
+  assert.equal(m.$('billingModal').inert,false);
+});
+
 test('success opens a centered result and closes automatically', () => {
   const {show,dialog,timers}=feedback();
   show(true,'บันทึกใบจองสำเร็จ','เลขจอง DEMO');

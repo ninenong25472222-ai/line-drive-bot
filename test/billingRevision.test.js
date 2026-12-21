@@ -6,13 +6,13 @@ const { reviseUnsent } = require('../services/billingLedger');
 test('editor requires confirmation and posts just one revision without reserving a number', async()=>{
   const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../web/index.html'),'utf8');
   const fields={}, $=id=>fields[id] ||= {value:'',textContent:'0.00'};
-  const {row,input}=setup(), posts=[], copies=[];
+  const {row,input}=setup(), posts=[], copies=[], feedback=[];
   $('billType').value=input.type;
   $('billNumber').value=row.document_number;
   $('billDate').value=row.issue_date;
   $('billClientName').value='Demo';
   const ctx={$,billRevision:row,billCorrection:null,billBookingId:null,billIssued:false,
-    BILL_DOCUMENT_TYPES:{tax_invoice:input.type},editToken:()=>true,showIssueFeedback(){},billCheckCorrection(){},
+    BILL_DOCUMENT_TYPES:{tax_invoice:input.type},editToken:()=>true,showIssueFeedback(ok){feedback.push(ok);},billCheckCorrection(){},
     billSetCorrection(){},billRevisionMode(){},billSwitchTab(){},billSyncDocument(){},billCalculate(){},loadHtml2Pdf(){},
     billSnapshot:()=>({...input.snapshot}),billPdfForArchive(){copies.push($('billNumber').value);return 'pdf'},
     billPost(data){posts.push(data);return {document:{...row,customer_file_id:'newA',accounting_file_id:'newB'}}}};
@@ -25,6 +25,7 @@ test('editor requires confirmation and posts just one revision without reserving
   assert.equal(ctx.billIssued,true);
   assert.deepEqual(copies,[row.document_number,row.document_number]);
   assert.deepEqual(posts.map(p=>p.action),['reviseUnsent']);
+  assert.deepEqual(feedback,[false,null,null,null,null,true]);
   assert.equal(posts[0].snapshot.number,row.document_number);
 });
 

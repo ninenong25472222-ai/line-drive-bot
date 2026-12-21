@@ -98,11 +98,14 @@ test('dashboard uses one number for both copies and retries lost success respons
   require('node:vm').runInNewContext(html.slice(start,html.indexOf('\n}',start)+2),ctx);
   await ctx.billIssueToDrive();
   assert.match($('billStatus').textContent,/offline/);
-  assert.equal(feedback[0][0],false);
+  assert.equal(feedback.at(-1)[0],false);
+  assert.ok(feedback.some(([ok,,step])=>ok===null && step.includes('Google Drive')));
+  assert.ok(!feedback.some(([ok])=>ok===true));
   await ctx.billIssueToDrive();
   assert.equal(ctx.billIssued,true);
-  assert.equal(feedback[1][0],true);
-  assert.match(feedback[1][2],/TAX-202612-0001/);
+  assert.equal(feedback.at(-1)[0],true);
+  assert.match(feedback.at(-1)[2],/TAX-202612-0001/);
+  assert.deepEqual(feedback.filter(([ok])=>ok!==null).map(([ok])=>ok),[false,true]);
   assert.deepEqual(copies,['TAX-202612-0001','TAX-202612-0001']);
   assert.equal(storage.size,0);
 });

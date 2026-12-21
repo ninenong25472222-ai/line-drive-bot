@@ -2344,9 +2344,21 @@ async function billIssueToDrive() {
   button.disabled = true;
   $('billIssueResult').innerHTML = '';
   $('billingModal').inert = true;
-  $('billStatus').textContent = revision ? 'กำลังสร้างฉบับแก้ไขเลขเดิม…' : 'กำลังจองเลขจากทะเบียนกลาง…';
+  function progress(step) {
+    $('billStatus').textContent = step;
+    showIssueFeedback(null, (revision ? 'กำลังแก้ไข' : 'กำลังออก') + $('billType').value, step);
+  }
+  async function saveCopies(doc) {
+    progress(doc.number + ' · กำลังสร้าง PDF สำหรับลูกค้า');
+    doc.customerPdf = await billPdfForArchive('ต้นฉบับสำหรับลูกค้า');
+    progress(doc.number + ' · กำลังสร้าง PDF สำหรับบัญชี');
+    doc.accountingPdf = await billPdfForArchive('สำเนาสำหรับบัญชี');
+    progress(doc.number + ' · กำลังเก็บทั้งสองฉบับใน Google Drive');
+    return billPost(doc);
+  }
   try {
     billCheckCorrection();
+    progress(revision ? 'กำลังเตรียมฉบับแก้ไขเลขเดิม' : 'กำลังเตรียมเอกสาร');
     await loadHtml2Pdf();
     var snapshot = billSnapshot();
     if (billCorrection) snapshot.replaces = billCorrection.id;
@@ -2366,9 +2378,7 @@ async function billIssueToDrive() {
       payload.confirmUnsent = true;
       payload.number = snapshot.number = revision.document_number;
       snapshot.fileName = snapshot.fileName || payload.number;
-      payload.customerPdf = await billPdfForArchive('ต้นฉบับสำหรับลูกค้า');
-      payload.accountingPdf = await billPdfForArchive('สำเนาสำหรับบัญชี');
-      var saved = (await billPost(payload)).document;
+      var saved = (await saveCopies(payload)).document;
       if (saved.id !== revision.id || saved.document_number !== payload.number || saved.status !== 'issued' ||
           !saved.customer_file_id || !saved.accounting_file_id || saved.customer_file_id === revision.customer_file_id ||
           saved.accounting_file_id === revision.accounting_file_id) throw new Error('ยังยืนยันการแก้ไขไม่ได้ กรุณาตรวจประวัติ');
@@ -2385,19 +2395,14 @@ async function billIssueToDrive() {
     var key = 'pending-bill:' + Array.from(new Uint8Array(hash)).join('.');
     payload.requestId = sessionStorage.getItem(key) || crypto.randomUUID();
     sessionStorage.setItem(key, payload.requestId);
+    progress('กำลังจองเลขเอกสาร');
     var data = await billPost(Object.assign({action:'reserve'}, payload));
     if (data.document.id !== payload.requestId || !data.document.document_number) throw new Error('ระบบไม่ยืนยันเลขที่เอกสาร');
     payload.number = snapshot.number = data.document.document_number;
     snapshot.fileName = snapshot.fileName || payload.number;
     $('billNumber').value = payload.number;
     billSyncDocument();
-    if (data.document.status === 'draft') {
-      $('billStatus').textContent = 'กำลังสร้าง PDF ' + payload.number;
-      payload.customerPdf = await billPdfForArchive('ต้นฉบับสำหรับลูกค้า');
-      payload.accountingPdf = await billPdfForArchive('สำเนาสำหรับบัญชี');
-      $('billStatus').textContent = 'กำลังบันทึกไฟล์ทั้งสองฉบับใน Drive…';
-      data = await billPost(payload);
-    }
+    if (data.document.status === 'draft') data = await saveCopies(payload);
     if (!data.document || data.document.status !== 'issued' || !data.document.customer_file_id || !data.document.accounting_file_id) throw new Error('ระบบยังไม่ยืนยันว่าเก็บไฟล์ครบทั้งสองฉบับ กรุณาตรวจทะเบียนก่อนออกซ้ำ');
     billIssued = true;
     billSetCorrection(null);
@@ -2413,8 +2418,8 @@ async function billIssueToDrive() {
       showIssueFeedback(true, 'ออกบิลสำเร็จ', 'บันทึกไฟล์แล้ว แต่แสดงผลไม่ครบ กรุณาตรวจประวัติก่อนออกซ้ำ', true);
       return;
     }
-    $('billNumber').value = revision ? revision.document_number : ''; billSyncDocument();
     rejectBill(error.message || 'เกิดข้อผิดพลาด กรุณาตรวจประวัติก่อนออกซ้ำ');
+    $('billNumber').value = revision ? revision.document_number : ''; billSyncDocument();
   } finally { $('billingModal').inert = false; button.disabled = false; }
 }
 
