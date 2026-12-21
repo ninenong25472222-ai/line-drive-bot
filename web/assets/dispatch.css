@@ -152,6 +152,44 @@ body{background:#f4f7fb;color:var(--ink);font-size:16px}
 .modalBg .modalHead h2{color:var(--navy);font-size:20px}
 .modalBg .modalHead .btn,.modalBg .modalFoot button,.billingTabs button{min-height:44px;border-radius:10px}
 .modalBg .modalFoot .save,.billingTabs button.on{background:var(--blue);color:white}
-#dataUnlockTitle:before{content:'JIRAPORN CAR RENT';display:block;font:bold 13px Arial;letter-spacing:2px;color:var(--blue);margin-bottom:12px}
+#issueFeedback .savingRing{display:none}
+#issueFeedback[data-result=pending] :is(svg,form){display:none}
+#issueFeedback[data-result=pending] .savingRing{display:block;margin:6px auto 24px;width:62px;height:62px;border-radius:50%;border:6px solid #dfedff;border-top-color:#105ccf;border-right-color:#ff943d}
+#dataUnlockModal{z-index:9999;padding:clamp(14px,4vw,44px);background:radial-gradient(ellipse at top left,#fff,transparent 65%),linear-gradient(135deg,#d9eeff,#cfe4ff 55%,#ffedda)}
+#dataUnlockForm{display:grid;grid-template-columns:1fr;width:min(425px,100%);margin:auto;border:0;border-radius:26px;padding:0;overflow:hidden;max-height:none;flex:none;box-shadow:0 20px 56px #10396324,0 3px 8px #1039630a}
+.unlockArt{position:relative;min-height:clamp(194px,calc(50vw + 48px),276px);background:#bde4ff url('/assets/coastal-drive.svg') center bottom/100% auto no-repeat}
+.unlockBrand{position:absolute;left:7%;top:10%;display:flex;align-items:center;gap:10px;color:#0b305c;font:800 23px/1 Arial,sans-serif;letter-spacing:-.8px}
+.unlockBrand img{width:44px;height:44px;border-radius:50%;background:white}
+.unlockBrand small{display:block;margin-top:5px;letter-spacing:3px;font:700 10px/1 Arial,sans-serif}
+.unlockBody{padding:clamp(22px,6vw,38px);text-align:left;align-self:center}
+#dataUnlockTitle{font-size:clamp(25px,5vw,30px);color:#0b2c53;margin:0;line-height:1.4}
+#dataUnlockMessage{color:#526882;margin:5px 0 24px;font-size:15px}
+.unlockBody label{font-size:15px;font-weight:650}
+.unlockBody svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9}
+.unlockField{margin-top:7px;position:relative}
+.unlockField svg{position:absolute;top:50%;left:15px;transform:translateY(-50%);color:#53749d;pointer-events:none}
+#dataUnlockCode{width:100%;min-height:54px;border-radius:13px;padding:10px 12px 10px 48px;border:1px solid #bacce1;background:#f8fbff;color:#102a4c;letter-spacing:4px}
+#dataUnlockCode::placeholder{letter-spacing:normal;color:#627792;font-size:16px}
+#dataUnlockCode:focus{outline:3px solid #d3e7ff;border-color:#206cd9}
+#dataUnlockSubmit{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:18px;border-radius:13px;min-height:54px;font-size:17px;background:linear-gradient(110deg,#146be4,#084ec3);border:none;color:white;box-shadow:0 6px 14px #105ccf30}
+#dataUnlockSubmit:disabled svg{display:none}
+#dataUnlockSubmit:disabled:after{content:'';width:18px;height:18px;border:2px solid #ffffff70;border-top-color:white;border-radius:50%}
+#dataUnlockError:not(:empty){margin-top:10px;color:#b42332}
+#dataUnlockForm:has(#dataUnlockSubmit:disabled) #dataUnlockError{color:#105ccf}
+.unlockBody>small{display:block;text-align:center;color:#596f89;font-size:13px;margin-top:19px}
+@keyframes bookingSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){
+  #issueFeedback .savingRing,#dataUnlockSubmit:disabled:after{animation:bookingSpin .85s linear infinite}
+  #dataUnlockForm{animation:welcomeIn .35s ease-out}
+  @keyframes welcomeIn{from{opacity:0;transform:translateY(10px)}}
+}
+@media(min-width:760px){
+  #dataUnlockForm{width:min(890px,100%);grid-template-columns:47% 53%;min-height:440px}
+  .unlockArt{background-size:145% auto;background-position:50% bottom}
+  .unlockBrand{top:9%;left:9%;font-size:28px}
+  .unlockBrand img{width:54px;height:54px}
+  .unlockBody{padding:clamp(28px,4vw,52px)}
+}
+@media(max-height:510px){#dataUnlockForm{min-height:0}.unlockBody{padding:20px}.unlockArt{min-height:0}.unlockBrand{display:none}}
 @media(max-width:759px){.modalBg :is(input:not([type=checkbox]),select,textarea){font-size:16px}}
 @media(max-width:370px){#deskPick svg,.top .brandLogo{display:none}#deskRange button{font-size:13px}}

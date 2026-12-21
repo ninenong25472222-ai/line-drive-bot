@@ -404,13 +404,14 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 .billWorkflow{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:600px){.billWorkflow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<link rel="stylesheet" href="/assets/dispatch.css?v=2" media="screen">
+<link rel="stylesheet" href="/assets/dispatch.css?v=3" media="screen">
 <style media="print">#deskNav,#deskStart,#deskTools,#deskFind,#deskQueue,#deskSearchAll,#deskNew{display:none!important}</style>
 </head>
 <body>
 <dialog id="issueFeedback" aria-labelledby="issueTitle" aria-describedby="issueDetail">
   <svg viewBox="0 0 64 64" aria-hidden="true"><path id="issueMark" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <h2 id="issueTitle"></h2>
+  <div class="savingRing" aria-hidden="true"></div>
+  <h2 id="issueTitle" aria-live="polite"></h2>
   <p id="issueDetail"></p>
   <form method="dialog"><button type="submit" class="btn primary" autofocus>ตกลง</button></form>
 </dialog>
@@ -443,11 +444,19 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 
 <div class="modalBg" id="dataUnlockModal" hidden>
   <form class="modal dataUnlockModal" id="dataUnlockForm" role="dialog" aria-modal="true" aria-labelledby="dataUnlockTitle">
-    <div class="modalHead"><h2 id="dataUnlockTitle">ยืนยันรหัสผู้ดูแล</h2></div>
-    <p class="muted" id="dataUnlockMessage">กรอกรหัสเพื่อดูข้อมูลลูกค้า ระบบจะจำรหัสไว้เฉพาะแท็บนี้จนกว่าจะปิด</p>
-    <label class="lifecycleCodeLabel">รหัสผู้ดูแล<input class="ctl" id="dataUnlockCode" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+    <div class="unlockArt">
+      <div class="unlockBrand"><img src="/assets/jiraporn-car-rent-logo.png" alt="" width="48" height="48"><span>Jiraporn<small>CAR RENT</small></span></div>
+    </div>
+    <div class="unlockBody">
+    <h2 id="dataUnlockTitle">ยินดีต้อนรับกลับ</h2>
+    <p id="dataUnlockMessage">เข้าสู่ระบบเพื่อจัดการงานจองและรถเช่า</p>
+    <label for="dataUnlockCode">รหัสผู้ดูแล</label>
+    <div class="unlockField"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>
+    <input class="ctl" id="dataUnlockCode" type="password" inputmode="numeric" autocomplete="current-password" placeholder="กรอกรหัสผู้ดูแล" required></div>
     <div class="muted" id="dataUnlockError" role="alert"></div>
-    <div class="modalFoot"><button class="btn save" id="dataUnlockSubmit" type="submit">เปิดดูข้อมูล</button></div>
+    <button class="btn save" id="dataUnlockSubmit" type="submit">เข้าสู่ระบบ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+    <small>ระบบจะจำรหัสเฉพาะในแท็บนี้จนกว่าจะปิด</small>
+    </div>
   </form>
 </div>
 
@@ -2299,11 +2308,14 @@ var issueFeedbackTimer;
 function showIssueFeedback(ok, title, detail, keepOpen) {
   clearTimeout(issueFeedbackTimer);
   var dialog = $('issueFeedback');
-  dialog.dataset.result = ok ? 'success' : 'error';
+  var pending = ok === null;
+  dialog.dataset.result = pending ? 'pending' : ok ? 'success' : 'error';
+  dialog.oncancel = pending ? function(event){event.preventDefault();} : null;
   $('issueMark').setAttribute('d', ok ? 'M16 33 L27 44 L49 21' : 'M20 20 L44 44 M44 20 L20 44');
   $('issueTitle').textContent = title;
   $('issueDetail').textContent = detail || '';
   if (!dialog.open) dialog.showModal();
+  else if (!pending) dialog.querySelector?.('button')?.focus();
   if (ok && !keepOpen) issueFeedbackTimer = setTimeout(function () { dialog.close(); }, 2800);
 }
 async function billIssueToDrive() {
@@ -2666,7 +2678,7 @@ load();
 <script src="/assets/dispatch.js?v=1"></script>
 <link rel="stylesheet" href="/assets/fleet.css?v=2">
 <script src="/assets/availability.js?v=6" defer></script>
-<script src="/booking-workspace.js?v=20261219-availability6" defer></script>
+<script src="/booking-workspace.js?v=20261220-save" defer></script>
 <script src="/assets/bill-ocr.js?v=20261118-1" defer></script>
 </body>
 </html>

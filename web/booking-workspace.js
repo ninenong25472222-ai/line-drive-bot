@@ -565,6 +565,7 @@
     by('carsForm').addEventListener('submit', async function (event) { event.preventDefault(); var form = by('carsForm'), tokenValue = form.elements.edit_token.value.trim(), data = {}, file = form.elements.image_file.files && form.elements.image_file.files[0]; new FormData(form).forEach(function (value, key) { if (key !== 'edit_token' && key !== 'image_file') data[key] = value; }); data.active = form.elements.active.checked; by('carsSave').disabled = true; by('carsErr').textContent = ''; try { var photo = await photoPayload(file); if (photo) Object.assign(data, photo); var response = await fetch(editingCarId ? '/api/cars/' + encodeURIComponent(editingCarId) : '/api/cars', { method: editingCarId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json', 'X-Booking-Edit-Token': tokenValue }, body: JSON.stringify(data) }); var result = await response.json(); if (!response.ok) throw Object.assign(new Error(result.error || 'error'), { status: response.status }); try { sessionStorage.setItem('rd_edit_token', tokenValue); } catch (e) {} try { await fetchCars(); } catch (_) { close('carsModal'); alert('บันทึกรถแล้ว แต่โหลดรายการล่าสุดไม่ได้ กรุณาเปิดข้อมูลรถอีกครั้ง'); return; } resetCar(); by('fleetQuery').value = ''; fleetStatus = ''; fleetFolded = false; showFleetForm(false); by('fleetResult').textContent = '✓ บันทึกแล้ว · รถทั้งหมด ' + cars.length + ' คัน'; } catch (error) { by('carsErr').textContent = error.status === 403 ? 'รหัสผู้ดูแลไม่ถูกต้อง' : (error.message || 'บันทึกข้อมูลรถไม่สำเร็จ'); } finally { by('carsSave').disabled = false; } });
     by('bookingForm').addEventListener('submit', async function (event) {
       event.preventDefault();
+      if (by('bookingSave').disabled) return;
       var form = by('bookingForm'), tokenValue = form.elements.edit_token.value.trim(), data = {}, invalid = validateBookingForm(form);
       if (invalid) {
         by('bookingErr').textContent = invalid.message;
@@ -583,10 +584,13 @@
       by('bookingSave').disabled = true;
       by('bookingErr').textContent = '';
       try {
+        window.showIssueFeedback(null, 'กำลังตรวจสอบคิวรถ', 'ตรวจวันรับและคืนรถก่อนบันทึก');
         const risk = bookingRisk(data,await FleetAvailability.prepare((await window.fetchRows()).map(window.prep)),true);
+        if (risk) by('issueFeedback').close();
         if (risk && !await FleetAvailability.confirmRisk(data.car+'\n'+risk,'ดำเนินการต่อ')) return;
         var result = null;
         for (var attempt = 0; attempt < 2; attempt++) {
+          window.showIssueFeedback(null, 'กำลังบันทึกใบจอง', 'กรุณารอสักครู่ ไม่ต้องกดซ้ำ');
           var response = await fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Booking-Edit-Token': tokenValue }, body: JSON.stringify(data) });
           var responseText = await response.text();
           try { result = responseText ? JSON.parse(responseText) : {}; } catch (_) {
@@ -595,6 +599,7 @@
           }
           if (response.ok) break;
           if (result.confirmation_required && !data.allow_overlap) {
+            by('issueFeedback').close();
             var c = result.conflict || {}, when = [c.pickup_date, c.pickup_time, 'ถึง', c.return_date, c.return_time].filter(Boolean).join(' ');
             var detail = c.booking_no || c.customer_name ? '\nรายการที่ทับ: ' + (c.booking_no || c.customer_name) : '\nระบบพบรายการในรถคันนี้ที่เวลาทับกัน';
             if (when) detail += '\nช่วงเวลา: ' + when;
@@ -621,6 +626,7 @@
         by('bookingErr').textContent = message;
         window.showIssueFeedback(false, 'ยังบันทึกใบจองไม่สำเร็จ', message);
       } finally {
+        if (by('issueFeedback').dataset.result === 'pending' && by('issueFeedback').open) by('issueFeedback').close();
         by('bookingSave').disabled = false;
       }
     });
