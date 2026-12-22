@@ -404,8 +404,8 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 .billWorkflow{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:600px){.billWorkflow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<link rel="stylesheet" href="/assets/dispatch.css?v=3" media="screen">
-<style media="print">#deskNav,#deskStart,#deskTools,#deskFind,#deskQueue,#deskSearchAll,#deskNew{display:none!important}</style>
+<link rel="stylesheet" href="/assets/dispatch.css?v=4" media="screen">
+<style media="print">#deskNav,#deskStart,#deskTools,#deskFind,#deskQueue,#deskSearchAll,#deskNew,#deskTax{display:none!important}</style>
 </head>
 <body>
 <dialog id="issueFeedback" aria-labelledby="issueTitle" aria-describedby="issueDetail">
@@ -588,7 +588,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 <div class="modalBg" id="reparseModal" hidden>
   <section class="modal reparseModal" aria-labelledby="reparseTitle">
     <div class="modalHead"><h2 id="reparseTitle">อ่านไฟล์ใบจองอีกครั้ง</h2><button class="btn" id="reparseClose" type="button">ปิด</button></div>
-    <p class="muted">ระบบจะอ่านใบจองที่วันหรือเวลาไม่ครบ แล้วเติมเฉพาะช่องที่ว่างหรือรูปแบบไม่ถูกต้อง โดยคงข้อมูลเดิมที่ถูกต้องและไม่แก้ไฟล์ต้นฉบับ</p>
+    <p class="muted">อ่าน PDF เดียวกันครั้งเดียวต่อรอบ เทียบชื่อและเวลารับ–คืนกับข้อมูลเดิมและรายการที่อ้างถึงไฟล์หรือเลขจองเดียวกัน หากข้อมูลขัดกันจะไม่บันทึกแถวนั้น</p>
     <div class="reparseList" id="reparseList" aria-live="polite"></div>
     <div class="muted" id="reparseStatus" role="status" style="margin-top:10px"></div>
     <div class="modalFoot"><button class="btn" id="reparseCancel" type="button">ยกเลิก</button><button class="btn save" id="reparseStart" type="button">เริ่มอ่านไฟล์</button></div>
@@ -777,7 +777,8 @@ function prep(r) {
   var o = Object.assign({}, r);
   o._p = pdate(r.pickup_on || r.pickup_date); o._r = pdate(r.return_on || r.return_date);
   o._pt = ptime(r.pickup_time); o._rt = ptime(r.return_time);
-  if (o._p && o._pt && o._r && o._rt && (o._r + 'T' + o._rt) <= (o._p + 'T' + o._pt)) o._p = o._pt = o._r = o._rt = '';
+  o._invalidOrder = !!(o._p && o._r && (o._r < o._p || (o._r === o._p && o._pt && o._rt && o._rt <= o._pt)));
+  if (o._invalidOrder) o._p = o._pt = o._r = o._rt = '';
   o.pickup_date = o._p; o.return_date = o._r; o.pickup_time = o._pt; o.return_time = o._rt;
   o._src = String(r.source_label || r.source || '');
   o._oth = o._src.toLowerCase().indexOf('other') >= 0;
@@ -1351,8 +1352,65 @@ function errText(e) {
   if (e.status) return 'โหลดข้อมูลไม่สำเร็จ (' + e.status + ')';
   return 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจสอบอินเทอร์เน็ต';
 }
+function bookingPdfId(row) {
+  try {
+    var url = new URL(row.drive_url);
+    if (url.protocol !== 'https:' || !['drive.google.com','docs.google.com','drive.usercontent.google.com'].includes(url.hostname)) return '';
+    var id = (url.pathname.match(/^\/file\/d\/([\w-]+)(?:\/|$)/)||[])[1] || url.searchParams.get('id');
+    return /^[\w-]{10,}$/.test(id || '') && (!row.drive_file_id || row.drive_file_id === id) ? id : '';
+  } catch (_) { return ''; }
+}
+function liveBooking(row) {
+  return !row._oth && !row._cancelled && !row._duplicate && !row._inTrash &&
+    !['returned','cancelled'].includes(row.rental_status) && !/ผิดพลาด|ยกเลิก|cancel|error/i.test(row.status || '') &&
+    (!row.deletion_status || ['active','restored'].includes(row.deletion_status));
+}
+function needsBookingRead(row) {
+  return !row._oth && (row._bad || row._nameMissing) && row.id && safeUrl(row.drive_url) &&
+    liveBooking(row) && !row._invalidOrder && row.ocr_review_status !== 'confirmed' &&
+    /\.pdf$/i.test(String(row.file_name || '').trim()) &&
+    !/passport|e[-_ ]?ticket|boarding.pass|travel reservation|invoice|ใบกำกับภาษี|ใบเสร็จ|ตั๋วเครื่องบิน/i.test(row.file_name) &&
+    !!bookingPdfId(row);
+}
 function incompleteFileRows() {
-  return rows.filter(function (row) { return !row._oth && (row._bad || row._nameMissing) && row.id && safeUrl(row.drive_url); });
+  return rows.filter(needsBookingRead);
+}
+function checkedBookingFields(row, pdf, all) {
+  const labels = {customer_name:'ชื่อ',pickup_date:'วันรับ',pickup_time:'เวลารับ',return_date:'วันคืน',return_time:'เวลาคืน'};
+  const norm = v=>String(v || '').trim().replace(/\s+/g,' ').toLowerCase();
+  const file = bookingPdfId(row), number = norm(row.booking_no);
+  const peers = all.filter(r=>r.id!==row.id && liveBooking(r) &&
+    ((file && file===bookingPdfId(r)) || (number.length>=5 && !/e\+\d+$/i.test(number) &&
+      number===norm(r.booking_no) && norm(row.company) && norm(row.company)===norm(r.company))));
+  const patch = {}, conflicts = [];
+  const value = (field,v)=>field==='customer_name' ? String(v || '').trim() :
+    field.endsWith('_date') ? (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? pdate(v) : '') :
+    (/^\d{1,2}:\d{2}$/.test(v || '') ? ptime(v) : '');
+  if (pdf.ocrFailed || peers.some(r=>r._invalidOrder)) throw Error('ต้องตรวจต้นฉบับ · OCR ไม่สมบูรณ์หรือคิวซ้ำมีวันเวลาผิดลำดับ');
+  for (const field of Object.keys(labels)) {
+    const candidate=value(field,pdf[field]);
+    const known=[row,...peers].map(r=>value(field,r[field])).filter(Boolean);
+    if (pdf[field] && !candidate) throw Error('ต้องตรวจรูปแบบ'+labels[field]+' ใน PDF');
+    if (field==='customer_name' && candidate && (candidate.length>150 || !/\p{L}/u.test(candidate) ||
+      /[\d@:\n]|^(unknown|telephone|customer|name|ไม่ระบุ|ไม่พบชื่อ)/i.test(candidate) ||
+      [row.company,pdf.company].some(c=>norm(c)===norm(candidate)))) throw Error('ชื่อใน PDF ไม่ชัดเจน กรุณาตรวจต้นฉบับ');
+    const values = [...new Set(known.map(norm))];
+    if (values.length>1 || (candidate && values.length && !values.includes(norm(candidate)))) {
+      conflicts.push(labels[field]+' · เดิม '+[...new Set(known)].join(' / ')+(candidate ? ' · PDF '+candidate : ''));
+    }
+    if (!row[field] && candidate) patch[field]=candidate;
+  }
+  if (conflicts.length) throw Error('ข้อมูลไม่ตรงกัน ยังไม่บันทึก\n'+conflicts.join('\n'));
+  const filled={...row,...patch};
+  if (filled.pickup_date && filled.return_date && (filled.return_date < filled.pickup_date ||
+    (filled.return_date===filled.pickup_date && filled.pickup_time && filled.return_time && filled.return_time<=filled.pickup_time)))
+    throw Error('วันคืนต้องอยู่หลังวันรับ กรุณาตรวจต้นฉบับ');
+  if (!Object.keys(patch).length) throw Error('ไม่พบข้อมูลที่ขาดใน PDF');
+  const unverified=Object.keys(patch).filter(field=>!peers.some(r=>norm(r[field])===norm(patch[field])));
+  if (unverified.length && (pdf.usedOcrFallback || !(pdf.pickup_date && pdf.return_date) &&
+    !Object.keys(labels).some(field=>row[field] && pdf[field] && norm(row[field])===norm(value(field,pdf[field])))))
+    throw Error('ต้องตรวจต้นฉบับก่อนเติมข้อมูล\n'+unverified.map(field=>labels[field]+' · PDF '+patch[field]).join('\n'));
+  return patch;
 }
 function updateReparseAction() {
   var targets = incompleteFileRows(), panel = $('reparsePanel'), button = $('reparseAll'), hint = $('reparseHint');
@@ -1364,8 +1422,8 @@ function updateReparseAction() {
     return;
   }
   button.disabled = !targets.length;
-  button.textContent = 'อ่านไฟล์ที่ข้อมูลไม่ครบทั้งหมด (' + targets.length + ')';
-  hint.textContent = targets.length ? 'ระบบจะเติมเฉพาะช่องที่ว่าง' : ((batchReparse && batchReparse.note) || '');
+  button.textContent = 'ตรวจใบจองที่ข้อมูลไม่ครบ (' + new Set(targets.map(bookingPdfId)).size + ' ไฟล์)';
+  hint.textContent = targets.length ? 'เทียบข้อมูลก่อนเติมเฉพาะช่องที่ขาด' : ((batchReparse && batchReparse.note) || '');
 }
 function missingDateText(row) {
   var missing = [];
@@ -1397,7 +1455,7 @@ function openReparseModal() {
   reparsePlan = incompleteFileRows();
   if (!reparsePlan.length) return;
   batchReparse = null;
-  $('reparseStatus').textContent = 'พบ ' + reparsePlan.length + ' ไฟล์ที่ต้องอ่านใหม่';
+  $('reparseStatus').textContent = 'พบ ' + new Set(reparsePlan.map(bookingPdfId)).size + ' ไฟล์ · ' + reparsePlan.length + ' รายการ';
   $('reparseStart').disabled = false;
   $('reparseCancel').disabled = false;
   renderReparseList();
@@ -1418,10 +1476,14 @@ async function readBookingDetails(row) {
   if (!result.foundCount) throw Object.assign(new Error('อ่าน PDF ได้ แต่ไม่พบข้อมูลที่ต้องเติม'), { detail: result.error || 'ไม่พบชื่อลูกค้า วัน หรือเวลาที่ระบบรู้จัก' });
   return result;
 }
-async function requestReparse(id) {
+async function requestReparse(id, reads) {
   var row = rows.find(function (item) { return String(item.id) === String(id); });
-  if (!row) throw new Error('ไม่พบรายการจอง');
-  var details = await readBookingDetails(row);
+  if (!row || !needsBookingRead(row)) throw new Error('ข้ามรายการที่เปลี่ยนแปลงแล้ว');
+  const file=bookingPdfId(row);
+  if (!reads.has(file)) reads.set(file,readBookingDetails(row));
+  const pdf=await reads.get(file);
+  if (!rows.includes(row)) throw Error('ข้อมูลเปลี่ยนระหว่างอ่าน กรุณาตรวจใหม่');
+  var details = checkedBookingFields(row,pdf,rows);
   var response = await fetch(CONFIG.EDIT_API_URL + '/' + encodeURIComponent(id), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', 'X-Booking-Edit-Token': editToken() },
@@ -1443,6 +1505,7 @@ function reparseErrorText(error) {
 async function reparseAllIncomplete() {
   if (batchReparse && batchReparse.running) return;
   var targets = reparsePlan.slice();
+  var reads = new Map();
   if (!targets.length) return;
   batchReparse = { running: true, done: 0, total: targets.length, filled: 0, failed: 0, note: 'กำลังเตรียมอ่านไฟล์…' };
   $('reparseStart').disabled = true;
@@ -1451,24 +1514,24 @@ async function reparseAllIncomplete() {
   updateReparseAction();
   try {
     for (var i = 0; i < targets.length; i++) {
-      batchReparse.note = 'กำลังอ่านไฟล์ ' + (i + 1) + ' จาก ' + targets.length;
+      batchReparse.note = 'กำลังตรวจรายการ ' + (i + 1) + ' จาก ' + targets.length;
       $('reparseStatus').textContent = batchReparse.note;
       setReparseRow(targets[i].id, 'work', 'กำลังอ่าน…');
       updateReparseAction();
       try {
-        var result = await requestReparse(targets[i].id);
+        var result = await requestReparse(targets[i].id,reads);
         batchReparse.filled += (result.updatedFields || []).length;
         applyReparseResult(targets[i].id, result);
         setReparseRow(targets[i].id, 'ok', result.updatedFields && result.updatedFields.length ? 'เติมข้อมูลแล้ว' : 'ข้อมูลครบ');
       } catch (error) {
         batchReparse.failed++;
-        setReparseRow(targets[i].id, 'fail', String(error.detail || error.message || 'อ่านไม่สำเร็จ').slice(0, 90));
+        setReparseRow(targets[i].id, 'fail', String(error.detail || error.message || 'อ่านไม่สำเร็จ').slice(0, 500));
         if (error.status === 403 || error.status === 503) throw error;
       }
       batchReparse.done = i + 1;
       updateReparseAction();
     }
-    batchReparse.note = 'เสร็จแล้ว: อ่าน ' + batchReparse.done + ' ไฟล์ · เติม ' + batchReparse.filled + ' ช่อง' + (batchReparse.failed ? ' · อ่านไม่สำเร็จ ' + batchReparse.failed + ' ไฟล์' : '');
+    batchReparse.note = 'เสร็จแล้ว: อ่าน ' + reads.size + ' ไฟล์ · เติม ' + batchReparse.filled + ' ช่อง' + (batchReparse.failed ? ' · ต้องตรวจ ' + batchReparse.failed + ' รายการ' : '');
   } catch (error) {
     batchReparse.note = reparseErrorText(error);
   } finally {
@@ -2680,7 +2743,7 @@ $('today').textContent = 'วันนี้ ' + thaiDate(todayISO());
 billRenderHistory();
 load();
 </script>
-<script src="/assets/dispatch.js?v=1"></script>
+<script src="/assets/dispatch.js?v=2"></script>
 <link rel="stylesheet" href="/assets/fleet.css?v=3">
 <script src="/assets/availability.js?v=6" defer></script>
 <script src="/booking-workspace.js?v=20261220-compact" defer></script>

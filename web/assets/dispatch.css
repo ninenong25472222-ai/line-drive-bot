@@ -11,6 +11,16 @@ body{background:#f4f7fb;color:var(--ink);font-size:16px}
 .top #rf,.top #deskNew,#deskNav button,#deskRange button,#deskFind button,#deskReset,.deskActions button,.quickOps a,.quickOps button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:10px;font-weight:600;background:white;color:var(--ink);min-height:44px;padding:8px 14px;box-shadow:none;cursor:pointer}
 .top #rf{padding:0;width:44px;border:1px solid var(--line)}
 .top #deskNew,.deskActions #bookingBtn{background:var(--blue);color:white}
+.top #deskTax{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#bc4906;color:white;min-height:44px;border:0;border-radius:10px;font-weight:600;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.top #deskTax:hover{background:#983900}
+@media(max-width:540px){
+  .app .top{flex-wrap:wrap;row-gap:10px}
+  .app .top .topActions{width:100%;gap:8px}
+  .top :is(#deskTax,#deskNew){flex:1;padding:6px 8px;font-size:15px}
+}
+#reparseList .reparseState{white-space:pre-line;overflow-wrap:anywhere;max-width:100%;text-align:left}
+#reparseList .reparseState.fail{border-radius:8px;padding:8px 10px}
+#reparseList .reparseItem:has(.fail){flex-wrap:wrap;grid-template-columns:1fr}
 #deskNav{position:fixed;z-index:8;top:0;bottom:0;left:0;width:194px;background:var(--navy);display:flex;flex-direction:column;padding:34px 14px;gap:8px;overflow:auto}
 #deskNav:before{content:'JIRAPORN';font:bold italic 20px Arial;letter-spacing:1.7px;color:white;border-left:5px solid #ff943d;padding-left:10px;margin:0 8px 34px}
 #deskNav button{color:#c3d6ef;background:none;justify-content:flex-start;gap:15px;min-height:52px}

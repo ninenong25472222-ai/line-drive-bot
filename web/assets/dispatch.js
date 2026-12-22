@@ -60,8 +60,13 @@
   $('kind').options[2].textContent='เฉพาะไฟล์อื่น ๆ';
   $('calbtn').hidden=true;
   $('today').hidden=true;
-  header.querySelector('.topActions').insertAdjacentHTML('beforeend',btn('deskNew','ใบจอง','plus'));
+  header.querySelector('.topActions').insertAdjacentHTML('beforeend',btn('deskNew','ใบจอง','plus')+btn('deskTax','บิลภาษี','receipt'));
   $('deskNew').onclick=()=>$('bookingBtn').click();
+  $('deskTax').onclick=()=>{
+    $('billingBtn').click();
+    $('billType').value=BILL_DOCUMENT_TYPES.tax_invoice;
+    $('billType').dispatchEvent(new Event('change',{bubbles:true}));
+  };
   $('deskHistory').onclick=()=>{ $('billingBtn').click(); $('billTabHistory').click(); };
   filters.insertAdjacentHTML('beforebegin',`<div id="deskFind"><label>${icon('find')}</label>${btn('deskFilters','ตัวกรอง','filters')}</div>`);
   $('deskFind').querySelector('label').append($('q'));
