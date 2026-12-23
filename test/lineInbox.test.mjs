@@ -92,3 +92,18 @@ test("recover an expired queue job from KV", async () => {
     await worker.scheduled({}, env);
     assert.deepEqual(queue, ["ABC"]);
 });
+test("Workers manual redirect mode fails closed and keeps the job on either 302", async () => {
+    const {env,accept,rows}=setup();
+    await accept();
+    const redirect=()=>Response.redirect("https://untrusted.invalid",302);
+    await assert.rejects(deliver("ABC",env,async (url,options)=>{
+        assert.equal(options.redirect,"manual");
+        return redirect();
+    }), /line_http_302/);
+    assert.equal(rows.size,1);
+    await assert.rejects(deliver("ABC",env,async (url,options)=>{
+        assert.equal(options.redirect,"manual");
+        return url.startsWith("https://api-data.line.me/") ? new Response(file) : redirect();
+    }), /render_http_302/);
+    assert.ok(rows.has("job:ABC") && rows.has("file:ABC"));
+});

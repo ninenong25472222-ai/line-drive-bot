@@ -53,18 +53,27 @@ export async function deliver(id, env, request = fetch) {
     const job = await store.get("job:" + id, "json");
     if (!job) return false; // KV replication lag or an already completed job
     const fileKey = "file:" + id;
-    let { value: body, metadata } = await store.getWithMetadata(fileKey, "arrayBuffer");
+    let { value: body, metadata } = await store.getWithMetadata(fileKey, "arrayBuffer").catch(() => { throw Error("kv_read"); });
     if (!body) {
-        const download = await request(
+        const token = env.CHANNEL_ACCESS_TOKEN;
+        if (!token || /[^\x21-\x7e]/.test(token)) throw Error("token_format");
+        let download;
+        try { download = await request(
             "https://api-data.line.me/v2/bot/message/" + job.message + "/content",
             {
                 headers: { Authorization: "Bearer " + env.CHANNEL_ACCESS_TOKEN },
-                redirect: "error",
+                redirect: "manual",
             },
-        );
-        if (!download.ok || Number(download.headers.get("content-length")) > 26214400)
-            throw Error("download");
-        body = await download.arrayBuffer();
+        ); } catch (e) {
+            const reason = String(e?.message || "");
+            if (/redirect/i.test(reason)) throw Error("line_redirect");
+            if (/illegal invocation/i.test(reason)) throw Error("line_invocation");
+            if (/header/i.test(reason)) throw Error("line_header");
+            throw Error("line_network");
+        }
+        if (!download.ok) throw Error("line_http_" + download.status);
+        if (Number(download.headers.get("content-length")) > 26214400) throw Error("oversize");
+        body = await download.arrayBuffer().catch(() => { throw Error("line_body"); });
         if (
             !body.byteLength ||
             body.byteLength > 26214400 ||
@@ -72,7 +81,8 @@ export async function deliver(id, env, request = fetch) {
         )
             throw Error("size");
         metadata = { mime: download.headers.get("content-type") || "application/octet-stream" };
-        await store.put(fileKey, body, { metadata });
+        try { await store.put(fileKey, body, { metadata }); }
+        catch { throw Error("kv_write"); }
     }
     const meta = b64(
         JSON.stringify({
@@ -92,7 +102,7 @@ export async function deliver(id, env, request = fetch) {
     );
     const result = await request(render + "/line-inbox", {
         method: "POST",
-        redirect: "error",
+        redirect: "manual",
         body,
         headers: {
             "content-type": "application/octet-stream",
@@ -107,7 +117,8 @@ export async function deliver(id, env, request = fetch) {
         await store.delete("job:" + id);
         return true;
     }
-    if (result.status !== 200 || (await result.json()).stored !== id) throw Error("unconfirmed");
+    if (result.status !== 200) throw Error("render_http_" + result.status);
+    if ((await result.json()).stored !== id) throw Error("unconfirmed");
     await store.delete(fileKey);
     await store.delete("job:" + id);
     return true;
@@ -132,8 +143,9 @@ export default {
             try {
                 if ((await deliver(msg.body, env)) || msg.attempts >= 3) msg.ack();
                 else msg.retry({ delaySeconds: 30 });
-            } catch {
-                console.warn("INBOX_RETRY", msg.attempts);
+            } catch (error) {
+                const reason = error?.message || "";
+                console.warn("INBOX_RETRY", msg.attempts, /^(?:line_http_\d{3}|render_http_\d{3}|size|oversize|kv_write|kv_read|token_format|line_redirect|line_invocation|line_network|line_header|line_body|unconfirmed)$/.test(reason) ? reason : "transport");
                 msg.retry({ delaySeconds: Math.min(60 * msg.attempts, 600) });
             }
         }
