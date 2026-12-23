@@ -86,6 +86,8 @@ test('type changes sync generated numbers, preserve custom fields and clear old 
   const $ = name => fields[name] ||= {};
   const ctx = { $, crypto: require('node:crypto').webcrypto, todayISO: () => '2026-12-12',
     billDateForFile: () => '20261212', billShortName: x => x, billSyncDocument() {}, billCalculate() {} };
+  let cleared = 0;
+  ctx.billClearInk = () => { cleared++; };
   for (const name of ['billClearNumber', 'billTypeChanged']) {
     const start = html.indexOf('function ' + name + '(');
     vm.runInNewContext(html.slice(start, html.indexOf('\n}', start) + 2), ctx);
@@ -93,6 +95,7 @@ test('type changes sync generated numbers, preserve custom fields and clear old 
   $('billNumber').value = $('billFileName').value = 'INV-001';
   $('billType').value = 'ใบเสร็จรับเงิน / ใบกำกับภาษี';
   ctx.billTypeChanged();
+  assert.equal(cleared, 1);
   assert.equal($('billNumber').value, '');
   assert.equal($('billFileName').value, $('billNumber').value);
   assert.equal($('billVatConfirmed').checked, true);
@@ -186,4 +189,35 @@ test('dashboard inline JavaScript remains parseable', () => {
     .map(match => match[1]).filter(Boolean);
   assert.ok(scripts.length > 0);
   for (const script of scripts) new vm.Script(script);
+});
+test('signature pad applies only the selected image, supports cancel and clears for wet signing', async () => {
+  const fields = {}, $ = id => fields[id] ||= {};
+  const modal = $('billInk');
+  modal.addEventListener = (_,f) => modal.cleanup=f;
+  modal.showModal = () => { modal.open=true; };
+  modal.close = () => { modal.open=false; modal.cleanup(); };
+  const pad=$('inkPad'), pen={clearRect(){},drawImage(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};
+  Object.assign(pad,{width:960,height:300,getContext:()=>pen,toDataURL:()=>'data:image/png;base64,test',
+    setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:480,height:150})});
+  const img=$('billSignature');
+  img.removeAttribute=()=>delete img.src;
+  const ctx={$,createImageBitmap:async()=>({width:100,height:60,close(){}})};
+  vm.runInNewContext(html.slice(html.indexOf('function billSetImage('),html.indexOf('function billApplyProfile(')),ctx);
+  const open=$('billSignOpen').onclick;
+  open();
+  pad.onpointerdown({pointerId:1,button:0,clientX:3,clientY:4});
+  pad.onpointermove({pointerId:1,clientX:20,clientY:12});
+  $('inkApply').onclick();
+  assert.equal(img.hidden,false);
+  open(); $('inkClear').onclick(); $('inkCancel').onclick();
+  assert.ok(img.src);
+  open(); $('inkClear').onclick(); $('inkApply').onclick();
+  assert.equal(img.hidden,true);
+  open();
+  const picker=$('billSignatureInput');
+  picker.files=[{type:'image/png',size:200}];
+  await picker.onchange(); $('inkApply').onclick();
+  assert.ok(img.src);
+  ctx.billClearInk();
+  assert.equal(img.src,undefined);
 });

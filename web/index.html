@@ -624,12 +624,27 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
       <button class="btn save" id="billDownload" type="button">ดาวน์โหลด PDF</button>
       <label class="muted"><input id="billVatConfirmed" type="checkbox"> ยืนยันสถานะ VAT (เมื่อออกใบกำกับภาษี)<span class="billVatHint">ระบบติ๊กให้เมื่อเลือกใบกำกับภาษี โปรดตรวจว่ากิจการจด VAT จริงก่อนออกเอกสาร</span></label>
       <button class="btn" id="billPreview" type="button" aria-haspopup="dialog">ดูตัวอย่าง PDF</button>
+      <button class="btn" id="billSignOpen" type="button" aria-haspopup="dialog">+ ใส่ลายเซ็น</button>
       <div id="billRevisionPanel" hidden style="flex-basis:100%;background:#fff4df;padding:12px;border-radius:12px;color:#623600">
         <label><input type="checkbox" id="billUnsent"> ยืนยันว่าทั้งสองฉบับยังไม่ได้ส่งให้ลูกค้าหรือฝ่ายบัญชี และยังไม่ได้ลงบัญชีหรือยื่นภาษี</label>
         <button class="btn" id="billRevisionCancel" type="button">เลิกแก้ไข</button>
       </div>
       <button class="btn save" id="billIssue" type="button">ออกและเก็บบิลใน Drive</button>
     </div>
+    <dialog id="billInk" aria-labelledby="inkTitle" style="width:min(94vw,520px);padding:18px;border:none;border-radius:18px;color:#143459">
+      <strong id="inkTitle">ลายเซ็นผู้ให้บริการ · เฉพาะใบนี้</strong>
+      <p>วาดด้วยนิ้วหรือปากกา หรือเลือกรูปภาพ ลายเซ็นจะแสดงทั้งฉบับลูกค้าและบัญชี</p>
+      <canvas id="inkPad" width="960" height="300" style="width:100%;touch-action:none;border:1px dashed #397ac0;border-radius:12px;background:white" aria-label="พื้นที่วาดลายเซ็น"></canvas>
+      <label>เลือกรูปลายเซ็น (PNG, JPG หรือ WebP)
+        <input id="billSignatureInput" class="ctl" type="file" accept="image/png,image/jpeg,image/webp">
+      </label>
+      <p id="inkMessage" role="status"></p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn" id="inkClear" type="button">ล้างภาพ</button>
+        <button class="btn" id="inkCancel" type="button">ยกเลิก</button>
+        <button class="btn save" id="inkApply" type="button">ใช้ลายเซ็น</button>
+      </div>
+    </dialog>
     <div id="billReceiptOptions" hidden>
       ระบุวันที่เอกสารเป็นวันที่รับเงินจริง ตรวจยอดสุทธิและ VAT ก่อนบันทึก ใบเสร็จนี้ไม่ใช่ใบกำกับภาษี
       <input id="billReceiptRef" type="hidden">
@@ -1728,11 +1743,95 @@ function billSetImage(id, placeholderId, value) {
   if (value) { image.src = value; image.hidden = false; if (placeholder) placeholder.hidden = true; }
   else { image.removeAttribute('src'); image.hidden = true; if (placeholder) placeholder.hidden = false; }
 }
+function billClearInk() {
+  billSetImage('billSignature', null, '');
+  $('billSignOpen').textContent = '+ ใส่ลายเซ็น';
+  if ($('billInk').open) $('billInk').close();
+}
+(function setupBillInk() {
+  var modal = $('billInk'), pad = $('inkPad'), picker = $('billSignatureInput');
+  var pen = pad.getContext('2d'), pointer = null, version = 0, dirty = false;
+  function clearPad() {
+    version++; pointer = null; dirty = false;
+    pen.clearRect(0,0,pad.width,pad.height);
+    picker.value = '';
+    $('inkMessage').textContent = '';
+    $('inkApply').disabled = false;
+    $('inkApply').textContent = 'เว้นไว้เซ็นสด';
+  }
+  function mark() {
+    dirty = true;
+    $('inkMessage').textContent = '';
+    $('inkApply').textContent = 'ใช้ลายเซ็น';
+  }
+  function fit(image) {
+    var ratio = Math.min(pad.width/image.width, pad.height/image.height);
+    var w = image.width*ratio, h = image.height*ratio;
+    pen.drawImage(image,(pad.width-w)/2,(pad.height-h)/2,w,h);
+    mark();
+  }
+  $('billSignOpen').onclick = function () {
+    clearPad();
+    var image = $('billSignature');
+    if (!image.hidden && image.naturalWidth) {
+      pen.drawImage(image,0,0,pad.width,pad.height);
+      mark();
+    }
+    modal.showModal();
+  };
+  modal.addEventListener('close',clearPad);
+  $('inkClear').onclick = clearPad;
+  $('inkCancel').onclick = function () { modal.close(); };
+  picker.onchange = async function () {
+    var file = picker.files[0];
+    if (!file) return;
+    var current = ++version;
+    $('inkApply').disabled = true;
+    try {
+      if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 8000000) throw Error();
+      var image = await createImageBitmap(file);
+      try {
+        if (current !== version || !modal.open) return;
+        clearPad(); fit(image);
+      } finally { image.close(); }
+    } catch (e) {
+      if (current === version) {
+        picker.value = '';
+        $('inkMessage').textContent = 'เปิดรูปไม่ได้ กรุณาใช้ PNG, JPG หรือ WebP ไม่เกิน 8 MB';
+        $('inkApply').disabled = false;
+      }
+    }
+  };
+  function point(e) {
+    var box = pad.getBoundingClientRect();
+    return [(e.clientX-box.left)*pad.width/box.width,(e.clientY-box.top)*pad.height/box.height];
+  }
+  pad.onpointerdown = function (e) {
+    if (pointer !== null || e.button !== 0 || $('inkApply').disabled) return;
+    pointer = e.pointerId;
+    pad.setPointerCapture(pointer);
+    pen.strokeStyle = '#122f70'; pen.lineWidth = 5; pen.lineCap = 'round'; pen.lineJoin = 'round';
+    pen.beginPath(); pen.moveTo(...point(e));
+  };
+  pad.onpointermove = function (e) {
+    if (pointer !== e.pointerId) return;
+    pen.lineTo(...point(e)); pen.stroke(); mark();
+  };
+  pad.onlostpointercapture = pad.onpointercancel = pad.onpointerup = function (e) {
+    if (e.pointerId === pointer) pointer = null;
+  };
+  $('inkApply').onclick = function () {
+    if (!dirty) return billClearInk();
+    billSetImage('billSignature',null,pad.toDataURL('image/png'));
+    $('billSignOpen').textContent = '✓ แก้ไขลายเซ็น';
+    modal.close();
+  };
+})();
 function billApplyProfile(profile) {
   profile = profile || billProfile;
   $('billCompanyName').value = profile.name || ''; $('billCompanyAddress').value = profile.address || ''; $('billCompanyPhone').value = profile.phone || ''; $('billCompanyTax').value = profile.tax || '';
   $('billSignatureCompany').textContent = profile.name || 'กิจการ';
-  billSetImage('billLogo', 'billLogoPlaceholder', profile.logo || ''); billSetImage('billSignature', null, '');
+  billSetImage('billLogo', 'billLogoPlaceholder', profile.logo || '');
 }
 function billSetProfileFields() {
   $('billProfileName').value = billProfile.name; $('billProfileAddress').value = billProfile.address; $('billProfilePhone').value = billProfile.phone; $('billProfileTax').value = billProfile.tax;
@@ -1794,6 +1893,7 @@ function billReadyToPrint() {
   return false;
 }
 function billTypeChanged() {
+  billClearInk();
   $('billPaid').checked = false;
   $('billReceiptRef').value = '';
   if ($('billType').value === 'ใบเสร็จรับเงิน' && !Number($('billSubtotal').textContent.replace(/,/g,''))) $('billVat').checked = false;
@@ -1882,6 +1982,7 @@ function billCheckCorrection() {
     $('billNote').value += '\nออกแทนใบกำกับภาษีที่ยกเลิกเลขที่ ' + source.document_number + ' ลงวันที่ ' + billThaiDate(source.issue_date);
 }
 function billReset() {
+  billClearInk();
   if (billRevision) billRevisionMode(null);
   $('billPaid').checked = false;
   $('billReceiptRef').value = '';
@@ -1909,7 +2010,7 @@ function openBilling(id) {
   billSwitchTab('editor'); billSyncDocument(); billCalculate(); $('billStatus').textContent = row ? 'เติมชื่อลูกค้าและรายละเอียดการเช่าจากรายการจองแล้ว — ใส่ราคาและตรวจทานก่อนดาวน์โหลด' : 'ตั้งชื่อไฟล์สั้นในช่อง “ชื่อไฟล์ย่อสำหรับ LINE OA” ได้ตามต้องการ';
   $('billingModal').hidden = false;
 }
-function closeBilling() { $('billingModal').hidden = true; }
+function closeBilling() { billClearInk(); $('billingModal').hidden = true; }
 // Keep both printed copies at full resolution. Resize only the separate
 // history snapshot, leaving space for the assigned number and file name.
 async function billFitHistoryLogo(snapshot) {
@@ -2201,6 +2302,7 @@ function billSaveHistory() {
 function billLoadHistory(id) {
   if (billRevision) billRevisionMode(null);
   var entry = billHistory.find(function (item) { return String(item.id) === String(id); }); if (!entry) return;
+  billClearInk();
   billClearNumber();
   billSetCorrection(entry.correction || null);
   $('billPaid').checked = false;
@@ -2294,6 +2396,7 @@ async function billDownloadPdf() {
   try {
     var makePdf = await loadHtml2Pdf();
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    if (!$('billSignature').hidden && $('billSignature').decode) await $('billSignature').decode();
     restore = billFitPaperToA4(paper);
     await new Promise(function (resolve) { requestAnimationFrame(function () { requestAnimationFrame(resolve); }); });
     var worker = makePdf().set({ margin: 0, filename: filename, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: [] } }).from(paper).toPdf();
@@ -2316,6 +2419,7 @@ async function billPdfForArchive(label, previewOnly) {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     restore = billFitPaperToA4(paper);
     await new Promise(function (resolve) { requestAnimationFrame(function () { requestAnimationFrame(resolve); }); });
+    if (!$('billSignature').hidden && $('billSignature').decode) await $('billSignature').decode();
     var worker = makePdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: [] } }).from(paper).toPdf();
     var pdf = await worker.get('pdf');
     if (pdf.getNumberOfPages() !== 1) throw new Error('PDF ต้องมี A4 หนึ่งหน้า');
@@ -2685,9 +2789,11 @@ $('billItems').addEventListener('click', function (e) { var remove = e.target.cl
 ['billVat', 'billWht'].forEach(function (id) { $(id).addEventListener('change', billCalculate); });
 ['billType', 'billNumber', 'billDate', 'billBook'].forEach(function (id) { $(id).addEventListener('input', billSyncDocument); $(id).addEventListener('change', billSyncDocument); });
 $('billingModal').addEventListener('input', function (e) {
+  if (e.target.id === 'billSignatureInput') return;
+  if (e.target.id === 'billClientName' || e.target.id === 'billClientTax') billClearInk();
   if (e.target.id !== 'billPaid' && e.target.id !== 'billUnsent' && e.target.id !== 'billFileName' && !e.target.id.startsWith('billHistory')) $('billPaid').checked = false;
   if (billIssued && e.target.id !== 'billFileName' && !e.target.id.startsWith('billHistory')) {
-    billClearNumber(); billSyncDocument();
+    billClearInk(); billClearNumber(); billSyncDocument();
   }
 });
 $('billType').addEventListener('change', billTypeChanged);

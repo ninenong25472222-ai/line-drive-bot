@@ -201,7 +201,8 @@ test("Dashboard provides invoice PDF export with an editable short LINE OA filen
   assert.match(source, /data-bill=/);
   assert.match(source, /id="billSettingsPanel"/);
   assert.match(source, /id="billLogoInput"[^>]*type="file"/);
-  assert.doesNotMatch(source, /id="billSignatureInput"/);
+  assert.match(source, /id="billSignatureInput"[^>]*type="file"/);
+  assert.match(source, /function billReset\(\) \{\s*billClearInk\(\)/);
   assert.match(source, /class="line billSignatureLine"/);
   assert.match(source, /billSetImage\('billSignature', null, ''\)/);
   assert.doesNotMatch(source, /signature: billProfile\.signature/);
