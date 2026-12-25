@@ -84,7 +84,7 @@ test("production notification code never replies, including failed pushes and er
     const send = require("node:vm").runInNewContext(
         source.slice(source.indexOf("async function sendResultMessage"), source.indexOf("async function queueSyncRetry")) +
         "\nsendResultMessage", {
-            ...require("../services/lineRouting"), process: {env}, cleanText: s => s.trim(),
+            ...require("../services/lineRouting"), process: {env}, cleanText: s => s.trim(), crypto: require("node:crypto"),
             client: {
                 replyMessage: async value => replies.push(value),
                 pushMessage: async ({to}) => { pushes.push(to); throw Error("offline"); }
@@ -98,4 +98,35 @@ test("production notification code never replies, including failed pushes and er
     }
     assert.deepEqual(pushes, [target,target]);
     assert.deepEqual(replies, []);
+});
+
+test("Group 2 only: monthly quota stops, transient failures reuse a key and accepted retries stop", async () => {
+    const source = require("node:fs").readFileSync(require.resolve("../index.js"), "utf8");
+    const target = "C" + "b".repeat(32);
+    const errors = [], calls = [];
+    const failures = [
+        {status:429, body:'{"message":"You have reached your monthly limit. confidential"}'},
+        {status:503}, {cause:{code:"ECONNRESET"}},
+        {status:409, headers:{get: name => name === "x-line-accepted-request-id" && "accepted"}}
+    ];
+    const send = require("node:vm").runInNewContext(
+        source.slice(source.indexOf("async function sendResultMessage"), source.indexOf("async function queueSyncRetry")) +
+        "\nsendResultMessage", {
+            ...require("../services/lineRouting"), crypto: require("node:crypto"), cleanText: s => s.trim(),
+            process:{env:{SOURCE_GROUP_ID:real,DESTINATION_GROUP_ID:target}}, setTimeout: fn=>fn(),
+            client:{pushMessage:async ({to},key)=>{calls.push({to,key});throw failures.shift();}},
+            console:{log(){},error(...args){errors.push(args);}}
+        });
+    const event = {source:{type:"group",groupId:real}};
+    await send(event,"first");
+    assert.equal(calls.length,1);
+    assert.deepEqual(errors[0],["LINE_RESULT_DESTINATION_PUSH_FAILED",429,"monthly_quota"]);
+    assert.ok(!JSON.stringify(errors).includes("confidential"));
+    errors.length = 0;
+    await send(event,"second");
+    assert.equal(calls.length,4);
+    assert.ok(calls.every(c=>c.to===target));
+    assert.notEqual(calls[0].key,calls[1].key);
+    assert.ok(calls.slice(1).every(c=>c.key===calls[1].key));
+    assert.deepEqual(errors,[]);
 });

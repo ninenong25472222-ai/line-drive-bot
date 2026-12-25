@@ -120,7 +120,9 @@ async function sendResultMessage(event, text) {
 
     if (/^C[0-9a-f]{32}$/i.test(destinationGroupId) &&
         canSendToDestination(event, destinationGroupId)) {
-        try {
+        const retryKey = crypto.randomUUID();
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
             await client.pushMessage({
                 to: destinationGroupId,
                 messages: [
@@ -129,12 +131,30 @@ async function sendResultMessage(event, text) {
                         text
                     }
                 ]
-            });
+            }, retryKey);
 
             console.log("LINE_RESULT_SENT_TO_DESTINATION_GROUP");
             return;
-        } catch (error) {
-            console.error("LINE_RESULT_DESTINATION_PUSH_FAILED", error?.response?.status || error?.code || "unknown_error");
+          } catch (error) {
+            const status = Number(error?.status || error?.response?.status);
+            if (status === 409 && error?.headers?.get?.("x-line-accepted-request-id")) {
+                console.log("LINE_RESULT_ALREADY_ACCEPTED");
+                return;
+            }
+            const code = error?.cause?.code || error?.code;
+            const transient = status >= 500 && status < 600 || !status &&
+                (["ETIMEDOUT", "ECONNRESET", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"].includes(code)
+                || ["TimeoutError", "AbortError"].includes(error?.name));
+            if (transient && attempt < 2) {
+                await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
+                continue;
+            }
+            const reason = status === 429
+                ? (/monthly limit|monthly quota/i.test(String(error?.body)) ? "monthly_quota" : "rate_or_quota_limit")
+                : transient ? "temporary_failure" : "push_rejected";
+            console.error("LINE_RESULT_DESTINATION_PUSH_FAILED", status || "network", reason);
+            break;
+          }
         }
     }
 
