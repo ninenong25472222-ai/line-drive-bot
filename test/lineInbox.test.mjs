@@ -107,3 +107,48 @@ test("Workers manual redirect mode fails closed and keeps the job on either 302"
     }), /render_http_302/);
     assert.ok(rows.has("job:ABC") && rows.has("file:ABC"));
 });
+
+test("signed daily cron runs at 18 Bangkok only, retries failures, marks confirmed quota or success",async t=>{
+    const {env}=setup();
+    const {authorizedDay}=await import("../services/lineReports.js");
+    const now=Date.parse("2026-12-25T11:00:00Z");
+    t.mock.method(Date,"now",()=>now);
+    let calls=0,pending;
+    t.mock.method(globalThis,"fetch",async(url,opts)=>{
+        calls++;
+        const req={get:k=>opts.headers[k]};
+        assert.ok(url.endsWith("/line-daily"));
+        assert.equal(authorizedDay(req,env,now),"2026-12-25");
+        assert.equal(authorizedDay(req,{CHANNEL_SECRET:"bad"},now),"");
+        assert.equal(authorizedDay(req,env,now+190000),"");
+        return calls===1?new Response("",{status:503}):Response.json({day:"2026-12-25",result:"sent"});
+    });
+    async function tick(time){
+        await worker.scheduled({scheduledTime:time},env,{waitUntil:p=>pending=p});
+        await pending;
+    }
+    await tick(now-900000);
+    assert.equal(calls,0);
+    await assert.rejects(tick(now),/daily_unavailable/);
+    await tick(now);
+    await tick(now);
+    assert.equal(calls,2);
+});
+test("Worker never forwards commands from either intake group; forwards signed text only for report route",async t=>{
+    const {env}=setup();
+    const forwarded=[];
+    t.mock.method(globalThis,"fetch",async(url,opts)=>{
+        forwarded.push([url,opts]);return new Response("ok");
+    });
+    for(const g of [group,"C6a954d191660bcbeb24433dc8f24483d","C"+"b".repeat(32)]){
+        const body=JSON.stringify({events:[{type:"message",source:{type:"group",groupId:g},message:{type:"text",text:"งานวันนี้"}}]});
+        const sig=createHmac("sha256","test").update(body).digest("base64");
+        let pending;
+        const r=await worker.fetch(new Request("https://example.invalid/webhook",{method:"POST",body,headers:{"x-line-signature":sig}}),env,{waitUntil:p=>pending=p});
+        await pending;
+        assert.equal(r.status,200);
+    }
+    assert.equal(forwarded.length,1);
+    assert.ok(forwarded[0][0].endsWith("/line-commands"));
+    assert.equal(forwarded[0][1].headers["x-line-signature"],createHmac("sha256","test").update(Buffer.from(forwarded[0][1].body)).digest("base64"));
+});

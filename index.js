@@ -14,13 +14,12 @@ const { enqueueSyncJob, updateSyncState, updateDriveSharingAudit, nextSyncJobs, 
 const {
     getEventGroupId,
     getAllowedSourceGroupIds,
-    isAllowedSourceGroup,
-    canSendToDestination
+    isAllowedSourceGroup
 } = require("./services/lineRouting");
 
 const express = require("express");
 const { messagingApi, middleware } = require("@line/bot-sdk");
-const { downloadLineFile, lineFileErrorMessage } = require("./services/lineFileService");
+const { downloadLineFile } = require("./services/lineFileService");
 const { google } = require("googleapis");
 const stream = require("stream");
 const crypto = require("crypto");
@@ -77,32 +76,6 @@ function cleanText(value = "") {
         .trim();
 }
 
-function formatDate(value = "") {
-    const date = cleanText(value);
-
-    return date || "-";
-}
-
-function shortText(
-    value = "",
-    maximumLength = 80
-) {
-    const text = cleanText(value);
-
-    if (!text) {
-        return "-";
-    }
-
-    if (text.length <= maximumLength) {
-        return text;
-    }
-
-    return `${text.slice(
-        0,
-        maximumLength
-    )}...`;
-}
-
 // ============================
 // LINE GROUP ROUTING
 // ============================
@@ -110,62 +83,6 @@ function shortText(
 function getLineSpreadsheetId() { return cleanText(process.env.GOOGLE_SHEET_ID || ""); }
 function getAppSheetSpreadsheetId() { return cleanText(process.env.APPSHEET_SPREADSHEET_ID || ""); }
 function getCombinedSpreadsheetId() { return cleanText(process.env.COMBINED_SPREADSHEET_ID || ""); }
-
-async function sendResultMessage(event, text) {
-    const destinationGroupId =
-        cleanText(
-            process.env.DESTINATION_GROUP_ID ||
-            ""
-        );
-
-    if (/^C[0-9a-f]{32}$/i.test(destinationGroupId) &&
-        canSendToDestination(event, destinationGroupId)) {
-        const retryKey = crypto.randomUUID();
-        for (let attempt = 0; attempt < 3; attempt++) {
-          try {
-            await client.pushMessage({
-                to: destinationGroupId,
-                messages: [
-                    {
-                        type: "text",
-                        text
-                    }
-                ]
-            }, retryKey);
-
-            console.log("LINE_RESULT_SENT_TO_DESTINATION_GROUP");
-            return;
-          } catch (error) {
-            const status = Number(error?.status || error?.response?.status);
-            if (status === 409 && error?.headers?.get?.("x-line-accepted-request-id")) {
-                console.log("LINE_RESULT_ALREADY_ACCEPTED");
-                return;
-            }
-            const code = error?.cause?.code || error?.code;
-            const transient = status >= 500 && status < 600 || !status &&
-                (["ETIMEDOUT", "ECONNRESET", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"].includes(code)
-                || ["TimeoutError", "AbortError"].includes(error?.name));
-            if (transient && attempt < 2) {
-                await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
-                continue;
-            }
-            const reason = status === 429
-                ? (/monthly limit|monthly quota/i.test(String(error?.body)) ? "monthly_quota" : "rate_or_quota_limit")
-                : transient ? "temporary_failure" : "push_rejected";
-            console.error("LINE_RESULT_DESTINATION_PUSH_FAILED", status || "network", reason);
-            break;
-          }
-        }
-    }
-
-    // Group 1 is receive-only. Never use replyMessage() here because LINE
-    // would send the notice back to the source group. If Group 2 is missing
-    // or unavailable, keep Group 1 completely silent and log the failure.
-    console.error("LINE_RESULT_NOT_SENT_DESTINATION_ONLY", {
-        hasDestinationGroup: Boolean(destinationGroupId),
-        sourceGroup: getEventGroupId(event).slice(-6)
-    });
-}
 
 async function queueSyncRetry({ target, booking, fileName, fileHash, driveFileId, driveUrl, sheetTitle, eventId }) {
     const payload = { booking, fileName, fileHash, driveFileId, driveUrl, sheetTitle };
@@ -510,7 +427,7 @@ const recoverFiles = recoverySweep(pendingFiles, receiveFile, event =>
 async function handleEvent(event) {
     let releaseContent;
     let checkingDrive = false;
-    let replied = false;
+
     let parseWarning = false;
     let rentalProSyncFailed = false;
     let syncPending = false;
@@ -954,28 +871,7 @@ if (duplicateFile?.id) {
         else if (!appSheetResult?.skipped) syncPending = (await queueSyncRetry({ target: "appsheet", booking, fileName, fileHash, driveFileId: duplicateFile.id, driveUrl: duplicateLink, sheetTitle: "Booking", eventId: event.webhookEventId })) || syncPending;
     }
 
-    const duplicateReply = [
-        "♻️ ไฟล์นี้เคยบันทึกแล้ว",
-
-        ...(syncPending ? ["⚠️ บางปลายทางยังซิงก์ไม่สำเร็จ ระบบเพิ่มเข้าคิวลองใหม่แล้ว"] : rentalProSyncFailed ? ["⚠️ ยังซิงก์ข้อมูลหน้าเว็บไม่สำเร็จ กรุณาให้ผู้ดูแลตรวจคิวซิงก์"] : []),
-
-        `📄 ${fileName}`,
-
-        "",
-
-        duplicateAccess.public
-            ? "📂 เปิดไฟล์เดิม"
-            : "📂 ไฟล์เดิมถูกบันทึกแล้ว แต่ Google Drive ยังไม่อนุญาตลิงก์สาธารณะ",
-
-        duplicateLink
-    ].join("\n");
-
-    await sendResultMessage(
-        event,
-        duplicateReply
-    );
-
-    replied = true;
+    console.log("LINE_FILE_DUPLICATE", { syncPending, rentalProSyncFailed });
     return true;
 }
 
@@ -1264,108 +1160,7 @@ drivePublic = driveAccess.public;
 
         console.log("Drive and spreadsheet save completed");
 
-        // ============================
-        // PREPARE LINE MESSAGE
-        // ============================
-
-        const pickupDateTime =
-            `${formatDate(
-                booking.pickupDate
-            )} ${
-                booking.pickupTime ||
-                ""
-            }`.trim();
-
-        const returnDateTime =
-            `${formatDate(
-                booking.returnDate
-            )} ${
-                booking.returnTime ||
-                ""
-            }`.trim();
-
-        const isOtherFile =
-            String(booking.company || "")
-                .trim()
-                .toLowerCase() === "other";
-
-        const reply1 = parseWarning
-            ? "⚠️ บันทึกไฟล์ต้นฉบับแล้ว แต่ข้อมูลที่อ่านได้ยังไม่ครบ กรุณาตรวจสอบรายการและไฟล์ใน Google Drive"
-            : isOtherFile
-            ? "✅ บันทึกไฟล์แล้ว\n📄 ไฟล์นี้ไม่ใช่ใบจองรถเช่า"
-            : [
-                `✅ บันทึกไฟล์แล้ว ${booking.company}`,
-
-                "",
-
-                `👤 ${
-                    booking.customerName ||
-                    "-"
-                }`,
-
-                `📞 ${
-                    booking.customerPhone ||
-                    "-"
-                }`,
-
-                "",
-
-                "🚗 รับรถ",
-
-                pickupDateTime || "-",
-
-                booking.pickupLocation ||
-                    "-",
-
-                "",
-
-                "🔄 คืนรถ",
-
-                returnDateTime || "-",
-
-                booking.returnLocation ||
-                    "-",
-
-                "",
-
-                `🚙 ${shortText(
-                    booking.car,
-                    80
-                )}`
-            ].join("\n");
-
-        const reply2 = [
-            `📄 ${fileName}`,
-
-            "",
-
-            "📂 เปิดไฟล์",
-
-            link
-        ].join("\n");
-
-        const replyText = [
-            reply1,
-            ...(!drivePublic ? ["⚠️ บันทึกไฟล์แล้ว แต่ Google Drive ไม่อนุญาตให้เปิดด้วยลิงก์สาธารณะ ผู้ดูแลต้องตรวจสิทธิ์ไฟล์"] : []),
-            ...(syncPending ? ["⚠️ ไฟล์ต้นฉบับบันทึกแล้ว แต่บางปลายทางรอซิงก์ ระบบจะลองซ้ำอัตโนมัติ"] : rentalProSyncFailed ? ["⚠️ ไฟล์ต้นฉบับบันทึกแล้ว แต่ข้อมูลหน้าเว็บยังซิงก์ไม่สำเร็จ กรุณาให้ผู้ดูแลตรวจสอบ"] : []),
-            reply2
-        ].join("\n\n");
-
-        console.log(
-            "Reply Length :",
-            replyText.length
-        );
-
-        // ============================
-        // REPLY LINE
-        // ============================
-
-        await sendResultMessage(
-            event,
-            replyText
-        );
-
-        replied = true;
+        console.log("LINE_FILE_STORED", { syncPending, rentalProSyncFailed, review: Boolean(parseWarning) });
         return true;
     } catch (error) {
         console.error(
@@ -1383,25 +1178,6 @@ drivePublic = driveAccess.public;
             ["LINE_FILE_DOWNLOAD_TEMPORARILY_UNAVAILABLE", "LINE_FILE_DOWNLOAD_TIMEOUT",
              "LINE_FILE_DOWNLOAD_RATE_LIMITED", "DOWNLOADED_FILE_EMPTY"].includes(error?.message))) {
             return "retry";
-        }
-        if (!replied) {
-            try {
-                await sendResultMessage(
-                    event,
-                    "❌ " + lineFileErrorMessage(error)
-                );
-
-                replied = true;
-            } catch (replyError) {
-                console.error(
-                    "ERROR REPLY FAILED:",
-                    replyError
-                        ?.response
-                        ?.data ||
-                    replyError?.stack ||
-                    replyError
-                );
-            }
         }
         return false;
     } finally {
@@ -1425,6 +1201,7 @@ app.get("/health", (req, res) => {
     });
 });
 
+require("./services/lineReports").registerReports(app, middleware(lineConfig), client);
 require("./services/lineBackup").registerBackup(app, express, lineConfig.channelSecret,
     receiveFile, require("./services/lineEventReceiptService").processed);
 

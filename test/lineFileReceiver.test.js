@@ -76,57 +76,65 @@ test("download succeeds on the sixth attempt with bounded backoff", async () => 
     assert.deepEqual(waits,[1000,2000,4000,8000,16000]);
 });
 
-test("production notification code never replies, including failed pushes and error notices", async () => {
-    const source = require("node:fs").readFileSync(require.resolve("../index.js"), "utf8");
-    const pushes = [], replies = [];
-    const env = { SOURCE_GROUP_IDS: [real, TEST_SOURCE_GROUP_ID].join(",") };
-    const target = "C" + "a".repeat(32);
-    const send = require("node:vm").runInNewContext(
-        source.slice(source.indexOf("async function sendResultMessage"), source.indexOf("async function queueSyncRetry")) +
-        "\nsendResultMessage", {
-            ...require("../services/lineRouting"), process: {env}, cleanText: s => s.trim(), crypto: require("node:crypto"),
-            client: {
-                replyMessage: async value => replies.push(value),
-                pushMessage: async ({to}) => { pushes.push(to); throw Error("offline"); }
-            }, console: {log(){},error(){}}
-        });
-    for (const groupId of [real, TEST_SOURCE_GROUP_ID]) {
-        for (const dest of [real, TEST_SOURCE_GROUP_ID, "", target]) {
-            env.DESTINATION_GROUP_ID = dest;
-            await send({...retry, source: { type:"group", groupId }, replyToken:"dummy"}, "test");
-        }
-    }
-    assert.deepEqual(pushes, [target,target]);
-    assert.deepEqual(replies, []);
+const {command,daily,report}=require("../services/lineReports");
+const to = "C"+"b".repeat(32);
+const settings={SOURCE_GROUP_ID:real,DESTINATION_GROUP_ID:to};
+const lineMock=()=>({
+    getMessageQuota:async()=>({type:"limited",value:300}),
+    getMessageQuotaConsumption:async()=>({totalUsage:294}),
+    getGroupMemberCount:async()=>({count:6}),
+    pushMessage:async()=>{throw Error("unexpected push");},
+    replyMessage:async()=>{throw Error("unexpected reply");}
 });
-
-test("Group 2 only: monthly quota stops, transient failures reuse a key and accepted retries stop", async () => {
-    const source = require("node:fs").readFileSync(require.resolve("../index.js"), "utf8");
-    const target = "C" + "b".repeat(32);
-    const errors = [], calls = [];
-    const failures = [
-        {status:429, body:'{"message":"You have reached your monthly limit. confidential"}'},
-        {status:503}, {cause:{code:"ECONNRESET"}},
-        {status:409, headers:{get: name => name === "x-line-accepted-request-id" && "accepted"}}
-    ];
-    const send = require("node:vm").runInNewContext(
-        source.slice(source.indexOf("async function sendResultMessage"), source.indexOf("async function queueSyncRetry")) +
-        "\nsendResultMessage", {
-            ...require("../services/lineRouting"), crypto: require("node:crypto"), cleanText: s => s.trim(),
-            process:{env:{SOURCE_GROUP_ID:real,DESTINATION_GROUP_ID:target}}, setTimeout: fn=>fn(),
-            client:{pushMessage:async ({to},key)=>{calls.push({to,key});throw failures.shift();}},
-            console:{log(){},error(...args){errors.push(args);}}
-        });
-    const event = {source:{type:"group",groupId:real}};
-    await send(event,"first");
-    assert.equal(calls.length,1);
-    assert.deepEqual(errors[0],["LINE_RESULT_DESTINATION_PUSH_FAILED",429,"monthly_quota"]);
-    assert.ok(!JSON.stringify(errors).includes("confidential"));
-    errors.length = 0;
-    await send(event,"second");
-    assert.equal(calls.length,4);
-    assert.ok(calls.every(c=>c.to===target));
-    assert.notEqual(calls[0].key,calls[1].key);
-    assert.ok(calls.slice(1).every(c=>c.key===calls[1].key));
-    assert.deepEqual(errors,[]);
+const ask=(id,name)=>({source:{type:"group",groupId:id},type:"message",message:{type:"text",text:name},replyToken:"token-"+id});
+const build=async kind=>kind;
+test("no reply or push to any intake group, even on misconfiguration and errors",async()=>{
+    const calls=[],client={...lineMock(),pushMessage:async v=>calls.push(v),replyMessage:async v=>calls.push(v)};
+    for(const id of [real,TEST_SOURCE_GROUP_ID,"C"+"a".repeat(32)]){
+        const env={...settings,SOURCE_GROUP_IDS:id};
+        for(const name of ["เช็กงาน","งานวันนี้"]){
+            await command(ask(id,name),client,env,build);
+            await command(ask(id,name),client,{...env,DESTINATION_GROUP_ID:id},build);
+        }
+        await assert.rejects(daily("2026-12-25",client,{...env,DESTINATION_GROUP_ID:id},build),/no_destination/);
+    }
+    assert.deepEqual(calls,[]);
+});
+test("Group 2 commands work even with no push quota; unknown messages stay silent",async()=>{
+    const replies=[],client={...lineMock(),getMessageQuotaConsumption:async()=>({totalUsage:300}),replyMessage:async v=>replies.push(v)};
+    for(const text of ["เช็กงาน","งานวันนี้","hello"]) await command(ask(to,text),client,settings,build);
+    assert.equal(replies.length,2);
+    assert.ok(replies.every(r=>r.replyToken==="token-"+to));
+    assert.match(replies[0].messages[0].text,/latest.*[\s\S]*0\/300/);
+    assert.match(replies[1].messages[0].text,/today/);
+    assert.equal(await daily("2026-12-25",client,settings,build),"quota");
+    client.getMessageQuotaConsumption=async()=>({totalUsage:295});
+    assert.equal(await daily("2026-12-25",client,settings,build),"quota");
+});
+test("Group 2 daily push: stop on monthly quota; retry transient errors with same key across runs",async()=>{
+    const keys=[],targets=[],failures=[{status:429,body:"monthly limit"},{status:503},{cause:{code:"ECONNRESET"}},
+        {status:409,headers:{get:n=>n==="x-line-accepted-request-id"&&"accepted"}}];
+    const client={...lineMock(),pushMessage:async (v,k)=>{targets.push(v.to);keys.push(k);if(failures.length)throw failures.shift();}};
+    const run=d=>daily(d,client,settings,build,async()=>{});
+    assert.equal(await run("2026-12-24"),"quota");
+    assert.equal(keys.length,1);
+    assert.equal(await run("2026-12-25"),"sent");
+    assert.equal(await run("2026-12-25"),"sent");
+    assert.equal(keys.length,5);
+    assert.equal(new Set(keys.slice(1)).size,1);
+    assert.notEqual(keys[0],keys[1]);
+    assert.ok(targets.every(id=>id===to));
+});
+test("daily report uses Bangkok date for file cutoff and orders pickup and return independently",async()=>{
+    const d="2026-12-25";
+    const text=await report("daily",d,settings,async(_,q)=>{
+        if(q.source){
+            assert.equal(q.created_at,"gte."+d+"T00:00:00+07:00");
+            return [{created_at:"2026-12-24T21:00:00Z",file_name:"sample.pdf"}];
+        }
+        return [{pickup_on:d,pickup_time:"11:30",return_on:d,return_time:"19:00",car:"B"},
+            {pickup_on:d,pickup_time:"8:00",car:"A"}];
+    });
+    assert.match(text,/รับรถ 2 งาน[\s\S]*08:00[\s\S]*11:30[\s\S]*คืนรถ 1 งาน[\s\S]*19:00/);
+    assert.match(text,/25\/12 04:00 · sample.pdf/);
 });

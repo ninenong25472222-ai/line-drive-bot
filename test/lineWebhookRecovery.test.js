@@ -253,7 +253,7 @@ for (const name of ["race", "lookup outage", "crash", "lost ack", "blocked", "wa
         assert.equal(s.report().forbidden, 0);
         assert.equal(
             s.notices.length,
-            name === "blocked" ? 0 : ["race", "lookup outage"].includes(name) ? 2 : 1,
+            0, "file handling never sends immediate pushes or replies",
         );
     });
 }

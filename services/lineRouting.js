@@ -34,20 +34,24 @@ function isAllowedSourceGroup(event, sourceGroupIds, options) {
     );
 }
 
-function canSendToDestination(event, destinationGroupId, env = process.env) {
-    const destination = cleanGroupId(destinationGroupId);
-    const source = getEventGroupId(event);
-    // Both intake groups must stay silent even if the destination is misconfigured.
-    const blocked = new Set([
-        source, PRODUCTION_SOURCE_GROUP_ID, TEST_SOURCE_GROUP_ID,
+function blockedGroups(env) {
+    return new Set([ PRODUCTION_SOURCE_GROUP_ID, TEST_SOURCE_GROUP_ID,
         ...getAllowedSourceGroupIds(env.SOURCE_GROUP_IDS),
         ...getAllowedSourceGroupIds(env.SOURCE_GROUP_ID)
     ].map(id => id.toLowerCase()));
+}
+
+function canSendToDestination(event, destinationGroupId, env = process.env) {
+    const source = getEventGroupId(event);
+    const destination = cleanGroupId(destinationGroupId);
+    const blocked = blockedGroups(env);
+    blocked.add(source.toLowerCase());
     return Boolean(destination && source && event?.source?.type === "group"
         && !blocked.has(destination.toLowerCase()));
 }
 
 module.exports = {
+    blockedGroups,
     TEST_SOURCE_GROUP_ID,
     getEventGroupId,
     getAllowedSourceGroupIds,

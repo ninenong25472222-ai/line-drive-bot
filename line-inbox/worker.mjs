@@ -7,7 +7,24 @@ const key = (secret, hash, use) =>
 const b64 = (s) => btoa(String.fromCharCode(...bytes(s)));
 const ok = () => new Response("OK");
 
-async function intake(req, env) {
+async function dailySummary(env, now, request = fetch) {
+    const day = new Date(now + 7*3600000).toISOString().slice(0,10);
+    const marker = "daily:" + day;
+    if (await env.INBOX.get(marker)) return;
+    const signature = hex(await crypto.subtle.sign("HMAC",
+        await key(env.CHANNEL_SECRET,"SHA-256","sign"), bytes("line-daily-v1:" + now)));
+    const response = await request(render + "/line-daily", {
+        method:"POST", redirect:"manual", signal:AbortSignal.timeout(90000),
+        headers:{"x-report-time":String(now),"x-report-signature":signature}
+    });
+    if (!response.ok) throw Error("daily_unavailable");
+    const result = await response.json();
+    if (result.day !== day || !["sent","quota"].includes(result.result)) throw Error("daily_unconfirmed");
+    await env.INBOX.put(marker,result.result,{expirationTtl:172800});
+}
+export { dailySummary };
+
+async function intake(req, env, ctx) {
     if (!env.CHANNEL_SECRET || !env.CHANNEL_ACCESS_TOKEN) return new Response(null, { status: 503 });
     const body = await req.arrayBuffer();
     const sig = req.headers.get("x-line-signature") || "";
@@ -22,6 +39,18 @@ async function intake(req, env) {
     )
         return new Response(null, { status: 403 });
     const { events } = JSON.parse(new TextDecoder().decode(body));
+    // Forward a signed batch only for explicit commands outside both intake groups.
+    // Render verifies the LINE signature again and requires its exact destination.
+    if (events.some(e => e.type === "message" && e.message?.type === "text" &&
+        e.source?.type === "group" && !groups.has(e.source.groupId) &&
+        ["เช็กงาน","เช็คงาน","งานวันนี้"].includes(String(e.message.text || "").trim()))) {
+        ctx.waitUntil(fetch(render + "/line-commands", {
+            method:"POST", redirect:"manual", body,
+            headers:{"content-type":"application/json","x-line-signature":sig},
+            signal:AbortSignal.timeout(28000)
+        }).then(r => { if (!r.ok) console.warn("COMMAND_FAILED",r.status); })
+          .catch(() => console.warn("COMMAND_UNAVAILABLE")));
+    }
     for (const e of events) {
         if (
             e.type !== "message" ||
@@ -125,7 +154,7 @@ export async function deliver(id, env, request = fetch) {
 }
 
 export default {
-    async fetch(req, env) {
+    async fetch(req, env, ctx) {
         const path = new URL(req.url).pathname;
         if (path === "/health" && req.method === "GET")
             return Response.json({
@@ -133,7 +162,7 @@ export default {
             });
         if (path !== "/webhook" || req.method !== "POST") return new Response(null, { status: 404 });
         try {
-            return await intake(req, env);
+            return await intake(req, env, ctx);
         } catch {
             return new Response(null, { status: 503 });
         }
@@ -150,7 +179,11 @@ export default {
             }
         }
     },
-    async scheduled(_, env) {
+    async scheduled(controller, env, ctx) {
+        // 11:00 UTC = 18:00 Bangkok. Later ticks only retry an unconfirmed delivery.
+        if (new Date(controller.scheduledTime).getUTCHours() === 11) {
+            ctx.waitUntil(dailySummary(env, Date.now()));
+        }
         // Recover even if a queue item expired. Rotate pages so bad entries cannot block later jobs.
         const cursor = await env.INBOX.get("cursor");
         const page = await env.INBOX.list({ prefix: "job:", limit: 20, ...(cursor ? { cursor } : {}) });
