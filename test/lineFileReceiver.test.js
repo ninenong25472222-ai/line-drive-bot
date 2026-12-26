@@ -105,7 +105,7 @@ test("Group 2 commands work even with no push quota; unknown messages stay silen
     for(const text of ["เช็กงาน","งานวันนี้","hello"]) await command(ask(to,text),client,settings,build);
     assert.equal(replies.length,2);
     assert.ok(replies.every(r=>r.replyToken==="token-"+to));
-    assert.match(replies[0].messages[0].text,/latest.*[\s\S]*0\/300/);
+    assert.equal(replies[0].messages[0].text,"latest");
     assert.match(replies[1].messages[0].text,/today/);
     assert.equal(await daily("2026-12-25",client,settings,build),"quota");
     client.getMessageQuotaConsumption=async()=>({totalUsage:295});
@@ -137,4 +137,13 @@ test("daily report uses Bangkok date for file cutoff and orders pickup and retur
     });
     assert.match(text,/รับรถ 2 งาน[\s\S]*08:00[\s\S]*11:30[\s\S]*คืนรถ 1 งาน[\s\S]*19:00/);
     assert.match(text,/25\/12 04:00 · sample.pdf/);
+});
+test("compact latest: Bangkok timestamp, rental dates and safe Drive links only",async()=>{
+    const row={created_at:"2026-12-25T19:10:00Z",pickup_on:"2026-12-28",return_on:"2027-01-03",file_name:"demo.pdf"};
+    const msg=await report("latest","",settings,async()=>[{...row,drive_file_id:"abc123456789"},{...row,drive_url:"https://example.org"}]);
+    assert.match(msg.altText,/26\/12 02:10/);
+    const items=msg.contents.body.contents;
+    assert.equal(items[2].contents[0].text,"28/12 → 03/01");
+    assert.equal(items[2].action.uri,"https://drive.google.com/file/d/abc123456789/view");
+    assert.equal(items[3].action,undefined);
 });

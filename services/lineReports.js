@@ -24,6 +24,27 @@ async function rows(env, query) {
     if (!Array.isArray(data)) throw Error("bad_rows");
     return data;
 }
+function compact(files) {
+    const date = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8)+"/"+d.slice(5,7) : "—";
+    const stamp = thaiTime(Date.parse(files[0].created_at));
+    const title = "✅ ในเว็บ · ล่าสุด "+date(stamp.slice(0,10))+" "+stamp.slice(11,16);
+    const contents = [{type:"text",text:title,weight:"bold",size:"sm"},
+        {type:"text",text:"รับ → คืน  ·  แตะรายการเพื่อเปิดไฟล์",size:"xs",color:"#526478"}];
+    for(const f of files) {
+        const id = f.drive_file_id || String(f.drive_url || "").match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/)?.[1];
+        const link = /^[\w-]{10,150}$/.test(id || "");
+        const label = clean(f.booking_no) || clean(f.file_name) || "ไฟล์";
+        contents.push({type:"box",layout:"horizontal",paddingAll:"sm",spacing:"sm",
+            backgroundColor:"#F2F7FC",cornerRadius:"md",
+            ...(link ? {action:{type:"uri",uri:"https://drive.google.com/file/d/"+id+"/view"}} : {}),
+            contents:[
+                {type:"text",size:"sm",flex:0,text:date(f.pickup_on)+" → "+date(f.return_on)},
+                {type:"text",size:"sm",flex:1,text:label,color:"#0867AB"},
+                {type:"text",size:"xs",flex:0,text:link?"เปิด ↗":"ไม่มีลิงก์"}
+            ]});
+    }
+    return {type:"flex",altText:title,contents:{type:"bubble",body:{type:"box",layout:"vertical",spacing:"sm",paddingAll:"md",contents}}};
+}
 async function report(kind, day, env, read = rows) {
     const date = day.split("-").reverse().join("/");
     const lines = [];
@@ -46,11 +67,12 @@ async function report(kind, day, env, read = rows) {
     }
     if(kind !== "today") {
         const files = await read(env,{
-            source:"eq.LINE",file_name:"not.is.null",select:"file_name,created_at,booking_no",
+            source:"eq.LINE",file_name:"not.is.null",select:"file_name,created_at,booking_no,pickup_on,return_on,drive_file_id,drive_url",
             order:"created_at.desc,id.desc",limit:"5",
             ...(kind==="daily"?{created_at:"gte."+day+"T00:00:00+07:00"}:{})
         });
-        lines.push("",kind==="daily"?"📄 ไฟล์ LINE วันนี้ (ล่าสุดไม่เกิน 5)":"📄 ไฟล์ LINE ล่าสุด");
+        if(kind==="latest") return files.length ? compact(files) : "ไม่พบไฟล์ LINE ในเว็บ";
+        lines.push("","📄 ไฟล์ LINE วันนี้ (ล่าสุดไม่เกิน 5)");
         if(!files.length) lines.push("ไม่พบไฟล์");
         for(const f of files){
             const t = thaiTime(Date.parse(f.created_at));
@@ -73,6 +95,11 @@ async function command(event, client, env=process.env, build=report) {
     const name = String(event.message.text || "").trim();
     const kind = name==="งานวันนี้"?"today":name==="เช็กงาน"||name==="เช็คงาน"?"latest":null;
     if (!kind) return;
+    if(kind==="latest"){
+        const result=await build(kind,thaiTime(Date.now()).slice(0,10),env).catch(()=>"⚠️ โหลดไฟล์ไม่สำเร็จ");
+        if(destination(env)!==to) return;
+        return client.replyMessage({replyToken:event.replyToken,messages:[typeof result==="string"?{type:"text",text:result}:result]});
+    }
     const [text,q] = await Promise.all([
         build(kind,thaiTime(Date.now()).slice(0,10),env).catch(()=>"⚠️ โหลดรายการไม่สำเร็จ กรุณาลองอีกครั้ง"),
         quota(client).catch(()=>null)
