@@ -113,8 +113,9 @@ test("signed daily cron runs at 18 Bangkok only, retries failures, marks confirm
     const {authorizedDay}=await import("../services/lineReports.js");
     const now=Date.parse("2026-12-25T11:00:00Z");
     t.mock.method(Date,"now",()=>now);
-    let calls=0,pending;
+    let calls=0;
     t.mock.method(globalThis,"fetch",async(url,opts)=>{
+        if(url.endsWith("/line-report-cache")) return Response.json({at:now,latest:"ok",days:{},audience:"a".repeat(64)});
         calls++;
         const req={get:k=>opts.headers[k]};
         assert.ok(url.endsWith("/line-daily"));
@@ -124,8 +125,9 @@ test("signed daily cron runs at 18 Bangkok only, retries failures, marks confirm
         return calls===1?new Response("",{status:503}):Response.json({day:"2026-12-25",result:"sent"});
     });
     async function tick(time){
-        await worker.scheduled({scheduledTime:time},env,{waitUntil:p=>pending=p});
-        await pending;
+        const pending=[];
+        await worker.scheduled({scheduledTime:time},env,{waitUntil:p=>pending.push(p)});
+        await Promise.all(pending);
     }
     await tick(now-900000);
     assert.equal(calls,0);
@@ -134,21 +136,46 @@ test("signed daily cron runs at 18 Bangkok only, retries failures, marks confirm
     await tick(now);
     assert.equal(calls,2);
 });
-test("Worker never forwards commands from either intake group; forwards signed text only for report route",async t=>{
+test("first command during Render outage uses dated cache for Group 2 only",async t=>{
     const {env}=setup();
-    const forwarded=[];
+    const {snapshot,report}=await import("../services/lineReports.js");
+    const {refreshReports}=await import("../line-inbox/worker.mjs");
+    const dest="C"+"b".repeat(32),source="C6a954d191660bcbeb24433dc8f24483d";
+    const settings={...env,SOURCE_GROUP_ID:source,DESTINATION_GROUP_ID:dest};
+    let now=Date.parse("2026-12-25T16:58:00Z"), asleep=false;
+    t.mock.method(Date,"now",()=>now);
+    const replies=[];
+    assert.equal(await snapshot({get:()=>""},settings),null);
     t.mock.method(globalThis,"fetch",async(url,opts)=>{
-        forwarded.push([url,opts]);return new Response("ok");
+        if(url.endsWith("/line-report-cache")){
+            if(asleep) throw Error("timeout");
+            const result=await snapshot({get:k=>opts.headers[k]},settings,now,
+                (kind,day)=>report(kind,day,settings,async()=>kind==="latest"?[{created_at:new Date(now).toISOString(),file_name:"demo.pdf"}]:[]));
+            return Response.json(result);
+        }
+        if(url.endsWith("/reply")) replies.push(JSON.parse(opts.body));
+        else assert.ok(url.includes("/quota"));
+        return Response.json({value:300,totalUsage:300});
     });
-    for(const g of [group,"C6a954d191660bcbeb24433dc8f24483d","C"+"b".repeat(32)]){
-        const body=JSON.stringify({events:[{type:"message",source:{type:"group",groupId:g},message:{type:"text",text:"งานวันนี้"}}]});
-        const sig=createHmac("sha256","test").update(body).digest("base64");
-        let pending;
-        const r=await worker.fetch(new Request("https://example.invalid/webhook",{method:"POST",body,headers:{"x-line-signature":sig}}),env,{waitUntil:p=>pending=p});
-        await pending;
-        assert.equal(r.status,200);
+    await refreshReports(env);
+    asleep=true;
+    now+=240000;
+    const events=[source,group,dest,"C"+"a".repeat(32)].flatMap(groupId=>["งานวันนี้","เช็กงาน"].map(text=>({
+        type:"message",source:{type:"group",groupId},replyToken:groupId+text,message:{type:"text",text}
+    })));
+    const body=JSON.stringify({events}),sig=createHmac("sha256","test").update(body).digest("base64");
+    async function run(){
+        const jobs=[];
+        await worker.fetch(new Request("https://example.invalid/webhook",{method:"POST",body,headers:{"x-line-signature":sig}}),env,{waitUntil:p=>jobs.push(p)});
+        await Promise.all(jobs);
     }
-    assert.equal(forwarded.length,1);
-    assert.ok(forwarded[0][0].endsWith("/line-commands"));
-    assert.equal(forwarded[0][1].headers["x-line-signature"],createHmac("sha256","test").update(Buffer.from(forwarded[0][1].body)).digest("base64"));
+    await run();
+    assert.equal(replies.length,2);
+    assert.ok(replies.every(r=>r.replyToken.startsWith(dest)));
+    assert.match(replies.find(r=>r.messages[0].type==="text").messages[0].text,/สำรอง.*23:58[\s\S]*26\/12\/2026[\s\S]*0\/300/);
+    assert.match(replies.find(r=>r.messages[0].type==="flex").messages[0].contents.body.contents[0].text,/สำรอง/);
+    asleep=false;
+    await run();
+    assert.equal(replies.length,4);
+    assert.ok(replies.slice(2).every(r=>r.replyToken.startsWith(dest)&&!JSON.stringify(r).includes("สำรอง")));
 });

@@ -142,7 +142,28 @@ function authorizedDay(req, env, now) {
     const time=thaiTime(now);
     return time.slice(11,13)==="18" && crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(expected)) ? time.slice(0,10) : "";
 }
+async function snapshot(req, env=process.env, now=Date.now(), build=report) {
+    const stamp=req.get("x-report-time")||"", sig=req.get("x-report-signature")||"";
+    if(!env.CHANNEL_SECRET||!/^\d{13}$/.test(stamp)||Math.abs(now-Number(stamp))>120000||!/^[a-f0-9]{64}$/.test(sig)) return null;
+    const mac=value=>crypto.createHmac("sha256",env.CHANNEL_SECRET).update(value).digest();
+    if(!crypto.timingSafeEqual(mac("line-read-v1:"+stamp),Buffer.from(sig,"hex"))) return null;
+    const to=destination(env);
+    if(!to) return null;
+    const day=thaiTime(now).slice(0,10), tomorrow=thaiTime(now+86400000).slice(0,10);
+    const [latest,today,next]=await Promise.all([
+        build("latest",day,env),build("today",day,env),build("today",tomorrow,env)
+    ]);
+    return {at:now,audience:mac("line-group:"+to).toString("hex"),latest,days:{[day]:today,[tomorrow]:next}};
+}
 function registerReports(app, verify, client) {
+    app.post("/line-report-cache",async(req,res)=>{
+        res.set("Cache-Control","no-store");
+        try {
+            const data=await snapshot(req);
+            if(!data) return res.sendStatus(403);
+            res.json(data);
+        } catch { res.sendStatus(503); }
+    });
     app.post("/line-commands",verify,async(req,res)=>{
         try {
             await Promise.all(req.body.events.map(event=>command(event,client)));
@@ -171,4 +192,4 @@ function registerReports(app, verify, client) {
         quota(client),client.getGroupMemberCount(to)
     ]).then(([data,q,group])=>console.log("LINE_REPORT_CHECK",data.status,q.value?.label || "unknown",group.status));
 }
-module.exports={report,command,daily,authorizedDay,registerReports,destination};
+module.exports={report,command,daily,authorizedDay,registerReports,destination,snapshot};

@@ -24,6 +24,70 @@ async function dailySummary(env, now, request = fetch) {
 }
 export { dailySummary };
 
+const thai = ms => new Date(ms+25200000).toISOString();
+const cacheKey = "reports:v1";
+async function mac(env,value) {
+    return hex(await crypto.subtle.sign("HMAC",await key(env.CHANNEL_SECRET,"SHA-256","sign"),bytes(value)));
+}
+export async function refreshReports(env, timeout=85000) {
+    const now=Date.now();
+    const res=await fetch(render+"/line-report-cache",{
+        method:"POST",redirect:"manual",signal:AbortSignal.timeout(timeout),
+        headers:{"x-report-time":String(now),"x-report-signature":await mac(env,"line-read-v1:"+now)}
+    });
+    if(res.status===403) {
+        await env.INBOX.delete(cacheKey);
+        return null;
+    }
+    if(!res.ok) throw Error("report_unavailable");
+    const data=await res.json();
+    if(!data.latest || !data.days || !/^[a-f0-9]{64}$/.test(data.audience) ||
+       !Number.isSafeInteger(data.at) || Math.abs(data.at-Date.now())>120000) throw Error("bad_report");
+    await env.INBOX.put(cacheKey,JSON.stringify(data),{expirationTtl:86400}).catch(()=>console.warn("REPORT_CACHE_WRITE_FAILED"));
+    return data;
+}
+async function answer(e,env) {
+    const id=e.source?.groupId;
+    if(e.type!=="message" || e.message?.type!=="text" || e.source?.type!=="group" ||
+        !/^C[a-f0-9]{32}$/.test(id) || groups.has(id) || !e.replyToken || e.mode==="standby") return;
+    const name=String(e.message.text || "").trim();
+    if(!["เช็กงาน","เช็คงาน","งานวันนี้"].includes(name)) return;
+    const audience=await mac(env,"line-group:"+id);
+    const cached=await env.INBOX.get(cacheKey,"json").catch(()=>null);
+    if(cached && cached.audience!==audience) return;
+    let data,backup=false;
+    try { data=await refreshReports(env,cached?3500:20000); }
+    catch { data=cached; backup=true; }
+    if(!data || data.audience!==audience || Date.now()-data.at>86400000) return;
+    const day=thai(Date.now()).slice(0,10);
+    const note=backup?"สำรอง "+thai(data.at).slice(5,10).split("-").reverse().join("/")+" "+thai(data.at).slice(11,16):"";
+    const headers={Authorization:"Bearer "+env.CHANNEL_ACCESS_TOKEN,"content-type":"application/json"};
+    let message=name==="งานวันนี้"?data.days[day]:data.latest;
+    if(!message) message="ข้อมูลวันนี้ยังไม่พร้อม";
+    if(typeof message==="string"){
+        let quota="";
+        if(name==="งานวันนี้") {
+            try {
+                const [max,used]=await Promise.all(["","/consumption"].map(async suffix=>{
+                    const r=await fetch("https://api.line.me/v2/bot/message/quota"+suffix,{headers,redirect:"manual",signal:AbortSignal.timeout(1800)});
+                    if(!r.ok) throw Error("quota");
+                    return r.json();
+                }));
+                if(Number.isInteger(max.value)&&Number.isInteger(used.totalUsage))
+                    quota="โควตา Push คงเหลือ: "+Math.max(0,max.value-used.totalUsage)+"/"+max.value;
+            } catch { /* quota lookup must not prevent the reply */ }
+        }
+        message={type:"text",text:[note,message,quota].filter(Boolean).join("\n")};
+    } else if(backup) {
+        message.contents.body.contents.unshift({type:"text",size:"xs",color:"#965500",text:note});
+    }
+    const r=await fetch("https://api.line.me/v2/bot/message/reply",{
+        method:"POST",headers,redirect:"manual",signal:AbortSignal.timeout(5000),
+        body:JSON.stringify({replyToken:e.replyToken,messages:[message]})
+    });
+    console.log("GROUP2_REPLY",backup?"cached":"live",r.status);
+}
+
 async function intake(req, env, ctx) {
     if (!env.CHANNEL_SECRET || !env.CHANNEL_ACCESS_TOKEN) return new Response(null, { status: 503 });
     const body = await req.arrayBuffer();
@@ -39,19 +103,8 @@ async function intake(req, env, ctx) {
     )
         return new Response(null, { status: 403 });
     const { events } = JSON.parse(new TextDecoder().decode(body));
-    // Forward a signed batch only for explicit commands outside both intake groups.
-    // Render verifies the LINE signature again and requires its exact destination.
-    if (events.some(e => e.type === "message" && e.message?.type === "text" &&
-        e.source?.type === "group" && !groups.has(e.source.groupId) &&
-        ["เช็กงาน","เช็คงาน","งานวันนี้"].includes(String(e.message.text || "").trim()))) {
-        ctx.waitUntil(fetch(render + "/line-commands", {
-            method:"POST", redirect:"manual", body,
-            headers:{"content-type":"application/json","x-line-signature":sig},
-            signal:AbortSignal.timeout(28000)
-        }).then(r => { if (!r.ok) console.warn("COMMAND_FAILED",r.status); })
-          .catch(() => console.warn("COMMAND_UNAVAILABLE")));
-    }
     for (const e of events) {
+        if(e.message?.type==="text") ctx.waitUntil(answer(e,env).catch(()=>console.warn("COMMAND_UNAVAILABLE")));
         if (
             e.type !== "message" ||
             e.message?.type !== "file" ||
@@ -167,10 +220,12 @@ export default {
             return new Response(null, { status: 503 });
         }
     },
-    async queue(batch, env) {
+    async queue(batch, env, ctx) {
         for (const msg of batch.messages) {
             try {
-                if ((await deliver(msg.body, env)) || msg.attempts >= 3) msg.ack();
+                const done = await deliver(msg.body, env);
+                if (done) ctx.waitUntil(refreshReports(env).catch(()=>console.warn("REPORT_REFRESH_FAILED")));
+                if (done || msg.attempts >= 3) msg.ack();
                 else msg.retry({ delaySeconds: 30 });
             } catch (error) {
                 const reason = error?.message || "";
@@ -180,6 +235,7 @@ export default {
         }
     },
     async scheduled(controller, env, ctx) {
+        if(controller.scheduledTime) ctx.waitUntil(refreshReports(env));
         // 11:00 UTC = 18:00 Bangkok. Later ticks only retry an unconfirmed delivery.
         if (new Date(controller.scheduledTime).getUTCHours() === 11) {
             ctx.waitUntil(dailySummary(env, Date.now()));
