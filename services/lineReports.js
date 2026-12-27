@@ -46,6 +46,7 @@ function compact(files) {
     return {type:"flex",altText:title,contents:{type:"bubble",body:{type:"box",layout:"vertical",spacing:"sm",paddingAll:"md",contents}}};
 }
 async function report(kind, day, env, read = rows) {
+    if(kind==="latest" && read===rows) return require("./lineReceiptReport").latest(env);
     const date = day.split("-").reverse().join("/");
     const lines = [];
     if (kind !== "latest") {

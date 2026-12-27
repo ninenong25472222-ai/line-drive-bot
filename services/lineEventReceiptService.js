@@ -25,12 +25,14 @@ async function claimLineEvent({ eventId, messageId = "", fileName = "", env = pr
     return { tracked: true, claimed: response.data === true };
 }
 
-async function finishLineEvent({ eventId, state, error = "", env = process.env, request = axios }) {
+async function finishLineEvent({ eventId, state, error = "", outcome, driveId, env = process.env, request = axios }) {
     if (!eventId) return { tracked: false };
     const { url, key } = config(env);
     if (!url || !key) return { tracked: false };
     const response = await request.patch(`${url}/rest/v1/line_event_receipts`, {
         state: state === "processed" ? "processed" : "failed",
+        storage_outcome: ["saved","duplicate","sync_pending"].includes(outcome) ? outcome : null,
+        storage_drive_id: /^[\w-]{10,150}$/.test(driveId || "") ? driveId : null,
         last_error: state === "processed" ? null : String(error || "processing_failed").slice(0, 300),
         updated_at: new Date().toISOString(),
         processed_at: state === "processed" ? new Date().toISOString() : null

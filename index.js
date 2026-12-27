@@ -873,7 +873,8 @@ if (duplicateFile?.id) {
         else if (!appSheetResult?.skipped) syncPending = (await queueSyncRetry({ target: "appsheet", booking, fileName, fileHash, driveFileId: duplicateFile.id, driveUrl: duplicateLink, sheetTitle: "Booking", eventId: event.webhookEventId })) || syncPending;
     }
 
-    event.storageOutcome = "duplicate";
+    event.storageOutcome = syncPending || rentalProSyncFailed ? "sync_pending" : "duplicate";
+    event.storageDriveId = duplicateFile.id;
     console.log("LINE_FILE_DUPLICATE", { syncPending, rentalProSyncFailed });
     return true;
 }
@@ -1164,6 +1165,7 @@ drivePublic = driveAccess.public;
         console.log("Drive and spreadsheet save completed");
 
         event.storageOutcome = syncPending || rentalProSyncFailed ? "sync_pending" : "saved";
+        event.storageDriveId = fileId;
         console.log("LINE_FILE_STORED", { syncPending, rentalProSyncFailed, review: Boolean(parseWarning) });
         return true;
     } catch (error) {
@@ -1201,7 +1203,7 @@ app.get("/", (req, res) => {
 
 app.get("/health", (req, res) => {
     res.status(200).json({
-        status: "ok", lineInbox: 1, groupFileReceipt: 1, uploadConcurrency: 1
+        status: "ok", lineInbox: 1, groupFileReceipt: 1, uploadConcurrency: 1, receiptReport: 1
     });
 });
 

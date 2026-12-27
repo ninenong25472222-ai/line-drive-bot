@@ -29,6 +29,7 @@ function createFileReceiver({ claimLineEvent, finishLineEvent, handleEvent }) {
                 try {
                     await finishLineEvent({
                         eventId, state: result === true ? "processed" : "failed",
+                        outcome: event.storageOutcome, driveId: event.storageDriveId,
                         error: result === "retry" ? "retry_requested" : "processing_failed"
                     });
                 } catch (error) {
