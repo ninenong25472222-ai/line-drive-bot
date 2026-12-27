@@ -48,6 +48,24 @@ function authorize(req, secret, env = process.env) {
     }
 }
 
+// Admit a single upload before buffering large PDFs. Cloudflare owns the backlog.
+// A disconnected client does not release the slot while Drive writes are running.
+function uploadGate() {
+    let busy = false;
+    return (req,res,next) => {
+        if (busy) return res.set("Retry-After","15").sendStatus(429);
+        busy = true;
+        let released = false;
+        req.releaseUpload = () => {
+            if (!released) busy = false;
+            released = true;
+        };
+        const onClose = () => { if (!req.uploadStarted) req.releaseUpload(); };
+        res.once("close",onClose);
+        res.once("finish",onClose);
+        return next();
+    };
+}
 function registerBackup(app, express, secret, receive, processed) {
     app.post(
         "/line-inbox",
@@ -56,6 +74,7 @@ function registerBackup(app, express, secret, receive, processed) {
             if (!req.inbox) return res.sendStatus(403);
             next();
         },
+        uploadGate(),
         express.raw({ type: "application/octet-stream", limit: "25mb", inflate: false }),
         async (req, res) => {
             const { event, hash, contentType } = req.inbox;
@@ -65,6 +84,8 @@ function registerBackup(app, express, secret, receive, processed) {
                 crypto.createHash("sha256").update(req.body).digest("hex") !== hash
             )
                 return res.sendStatus(400);
+            if (res.destroyed) return req.releaseUpload();
+            req.uploadStarted = true;
             try {
                 // Never accept a client-supplied backup via the public LINE webhook.
                 event.backup = { data: req.body, headers: { "content-type": contentType } };
@@ -76,8 +97,10 @@ function registerBackup(app, express, secret, receive, processed) {
                     ...(req.inbox.fromDestination ? { outcome:event.storageOutcome || "processed" } : {}) });
             } catch {
                 return res.sendStatus(503);
+            } finally {
+                req.releaseUpload();
             }
         },
     );
 }
-module.exports = { authorize, registerBackup };
+module.exports = { authorize, registerBackup, uploadGate };

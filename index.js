@@ -1201,7 +1201,7 @@ app.get("/", (req, res) => {
 
 app.get("/health", (req, res) => {
     res.status(200).json({
-        status: "ok", lineInbox: 1, groupFileReceipt: 1
+        status: "ok", lineInbox: 1, groupFileReceipt: 1, uploadConcurrency: 1
     });
 });
 

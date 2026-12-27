@@ -5,6 +5,33 @@ import worker, { deliver } from "../line-inbox/worker.mjs";
 import backup from "../services/lineBackup.js";
 import routing from "../services/lineRouting.js";
 const group = routing.TEST_SOURCE_GROUP_ID;
+test("12 concurrent uploads: retry busy requests and hold disconnected writes", async () => {
+    const { EventEmitter } = await import("node:events");
+    const gate = backup.uploadGate();
+    const enter = () => {
+        const req = {}, res = new EventEmitter();
+        res.set = (key,value) => {
+            assert.deepEqual([key,value],["Retry-After","15"]);
+            return res;
+        };
+        res.sendStatus = code => code;
+        return gate(req,res,()=>({req,res}));
+    };
+    const [first,...rest] = Array.from({length:12},enter);
+    assert.deepEqual(rest,Array(11).fill(429));
+    first.req.uploadStarted = true;
+    first.res.emit("close");
+    assert.equal(enter(),429);
+    first.req.releaseUpload();
+    for (const attempt of rest) {
+        const {res} = enter();
+        first.req.releaseUpload();
+        assert.equal(enter(),429);
+        res.emit("finish");
+    }
+    enter().res.emit("close");
+    assert.ok(enter().req);
+});
 const file = Buffer.from("%PDF-1.7 demo");
 function setup() {
     const rows = new Map(),

@@ -104,7 +104,7 @@ async function confirmUpload(e,job,env) {
         if(!done) throw Error("pending");
     } catch {
         info.outcome="pending";
-        await env.JOBS.send(job.id).catch(()=>console.warn("FILE_SWEEP_NEEDED"));
+        await env.JOBS.send(job.id,{delaySeconds:10+Math.floor(Math.random()*35)}).catch(()=>console.warn("FILE_SWEEP_NEEDED"));
     }
     const labels={
         saved:"✅ บันทึกสำเร็จ",
@@ -273,7 +273,9 @@ export default {
             } catch (error) {
                 const reason = error?.message || "";
                 console.warn("INBOX_RETRY", msg.attempts, /^(?:line_http_\d{3}|render_http_\d{3}|size|oversize|kv_write|kv_read|token_format|line_redirect|line_invocation|line_network|line_header|line_body|unconfirmed)$/.test(reason) ? reason : "transport");
-                msg.retry({ delaySeconds: Math.min(60 * msg.attempts, 600) });
+                // Spread bursts out instead of replaying the entire batch in lockstep.
+                const base = reason==="render_http_429" ? 15 : 45;
+                msg.retry({ delaySeconds: Math.min(base * msg.attempts, 540)+Math.floor(Math.random()*30) });
             }
         }
     },
@@ -288,7 +290,7 @@ export default {
         const page = await env.INBOX.list({ prefix: "job:", limit: 20, ...(cursor ? { cursor } : {}) });
         for (const item of page.keys) {
             const job = await env.INBOX.get(item.name, "json");
-            if (job && Date.now() - job.created > 900000) await env.JOBS.send(job.id);
+            if (job && Date.now() - job.created > 600000) await env.JOBS.send(job.id,{delaySeconds:page.keys.indexOf(item)*15});
         }
         if (!page.list_complete) await env.INBOX.put("cursor", page.cursor);
         else if (cursor) await env.INBOX.delete("cursor");
