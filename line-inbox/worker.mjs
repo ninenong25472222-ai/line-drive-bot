@@ -88,6 +88,45 @@ async function answer(e,env) {
     console.log("GROUP2_REPLY",backup?"cached":"live",r.status);
 }
 
+async function groupTwo(id,env) {
+    if(!/^C[a-f0-9]{32}$/.test(id) || groups.has(id)) return false;
+    const data=await env.INBOX.get(cacheKey,"json") || await refreshReports(env,3000);
+    return data?.audience===await mac(env,"line-group:"+id);
+}
+
+// The reply token stays in this signed request only. Never use a push fallback.
+async function confirmUpload(e,job,env) {
+    if(groups.has(job.group) || job.group!==e.source.groupId) return;
+    const info={};
+    const signal=AbortSignal.timeout(20500);
+    try {
+        const done=await deliver(job.id,env,(url,opts)=>fetch(url,{...opts,signal}),info,job);
+        if(!done) throw Error("pending");
+    } catch {
+        info.outcome="pending";
+        await env.JOBS.send(job.id).catch(()=>console.warn("FILE_SWEEP_NEEDED"));
+    }
+    const labels={
+        saved:"✅ บันทึกสำเร็จ",
+        duplicate:"♻️ ไฟล์ซ้ำ · มีใน Drive แล้ว",
+        processed:"✅ ประมวลผลไว้แล้ว",
+        sync_pending:"✅ เก็บใน Drive แล้ว · รอซิงก์ข้อมูล",
+        review:"⚠️ บันทึกไม่สำเร็จ · เก็บสำรองไว้ตรวจสอบ",
+        pending:"⏳ ยังไม่ยืนยันผล · พิมพ์ เช็กงาน ภายหลัง"
+    };
+    if(e.replyToken && e.mode!=="standby" && !groups.has(job.group)) {
+        const text=(labels[info.outcome] || labels.pending)+"\n📄 "+String(job.name).replace(/[\r\n]/g," ").slice(0,120);
+        const r=await fetch("https://api.line.me/v2/bot/message/reply",{
+            method:"POST",redirect:"manual",signal:AbortSignal.timeout(4500),
+            headers:{Authorization:"Bearer "+env.CHANNEL_ACCESS_TOKEN,"content-type":"application/json"},
+            body:JSON.stringify({replyToken:e.replyToken,messages:[{type:"text",text}]})
+        });
+        console.log("GROUP2_UPLOAD_REPLY",info.outcome,r.status);
+    }
+    if(["saved","duplicate","sync_pending"].includes(info.outcome))
+        await refreshReports(env,3000).catch(()=>{});
+}
+
 async function intake(req, env, ctx) {
     if (!env.CHANNEL_SECRET || !env.CHANNEL_ACCESS_TOKEN) return new Response(null, { status: 503 });
     const body = await req.arrayBuffer();
@@ -108,10 +147,11 @@ async function intake(req, env, ctx) {
         if (
             e.type !== "message" ||
             e.message?.type !== "file" ||
-            e.source?.type !== "group" ||
-            !groups.has(e.source.groupId)
+            e.source?.type !== "group"
         )
             continue;
+        const silent=groups.has(e.source.groupId);
+        if(!silent && !await groupTwo(e.source.groupId,env)) continue;
         const { id: message, fileName: name, fileSize: size } = e.message;
         const id = e.webhookEventId || "msg-" + message;
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(id) || !/^\d{1,40}$/.test(message)) throw Error("invalid event");
@@ -125,14 +165,15 @@ async function intake(req, env, ctx) {
         };
         // No reply token or user ID is kept. A missed queue send is covered by the sweep.
         await env.INBOX.put("job:" + id, JSON.stringify(job));
-        await env.JOBS.send(id);
+        if(silent) await env.JOBS.send(id);
+        else ctx.waitUntil(confirmUpload(e,job,env).catch(()=>console.warn("GROUP2_CONFIRM_FAILED")));
     }
     return ok();
 }
 
-export async function deliver(id, env, request = fetch) {
+export async function deliver(id, env, request = fetch, info={}, freshJob=null) {
     const store = env.INBOX;
-    const job = await store.get("job:" + id, "json");
+    const job = freshJob || await store.get("job:" + id, "json");
     if (!job) return false; // KV replication lag or an already completed job
     const fileKey = "file:" + id;
     let { value: body, metadata } = await store.getWithMetadata(fileKey, "arrayBuffer").catch(() => { throw Error("kv_read"); });
@@ -194,13 +235,15 @@ export async function deliver(id, env, request = fetch) {
         signal: AbortSignal.timeout(90000),
     });
     if (result.status === 422 && (await result.json()).review === id) {
-        // A permanent processing error has already been reported by Render. Preserve the file.
+        info.outcome="review";
         await store.put("review:" + id, JSON.stringify(job));
         await store.delete("job:" + id);
         return true;
     }
     if (result.status !== 200) throw Error("render_http_" + result.status);
-    if ((await result.json()).stored !== id) throw Error("unconfirmed");
+    const receipt=await result.json();
+    if (receipt.stored !== id) throw Error("unconfirmed");
+    info.outcome=receipt.outcome;
     await store.delete(fileKey);
     await store.delete("job:" + id);
     return true;

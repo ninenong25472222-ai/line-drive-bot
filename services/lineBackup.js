@@ -35,13 +35,14 @@ function authorize(req, secret, env = process.env) {
             webhookEventId: id,
             message: { id: message, type: "file", fileName: name, fileSize: size },
         };
-        if (
+        const fromDestination = group === require("./lineReports").destination(env) && !!group;
+        if (!fromDestination &&
             !isAllowedSourceGroup(event, env.SOURCE_GROUP_IDS || env.SOURCE_GROUP_ID, {
                 includeLegacyTestGroup: !String(env.SOURCE_GROUP_IDS || "").trim(),
             })
         )
             return null;
-        return { event, hash, contentType: data.mime };
+        return { event, hash, contentType: data.mime, fromDestination };
     } catch {
         return null;
     }
@@ -71,7 +72,8 @@ function registerBackup(app, express, secret, receive, processed) {
                 if (result === "review") return res.status(422).json({ review: event.webhookEventId });
                 if (!result || !(await processed(event.webhookEventId)))
                     return res.sendStatus(503);
-                return res.status(200).json({ stored: event.webhookEventId });
+                return res.status(200).json({ stored: event.webhookEventId,
+                    ...(req.inbox.fromDestination ? { outcome:event.storageOutcome || "processed" } : {}) });
             } catch {
                 return res.sendStatus(503);
             }

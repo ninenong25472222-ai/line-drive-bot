@@ -55,6 +55,45 @@ test("reject invalid LINE signature and ignore other groups", async () => {
     assert.equal((await accept("other")).status, 200);
     assert.equal(rows.size + queue.length, 0);
 });
+test("signed mixed batch: only Group 2 file gets one free reply, even on retries",async t=>{
+    const dest="C"+"b".repeat(32),real="C6a954d191660bcbeb24433dc8f24483d";
+    const replies=[],unexpected=[];
+    let outcome,env;
+    t.mock.method(globalThis,"fetch",async(url,opts)=>{
+        if(url.endsWith("/content")) return new Response(file);
+        if(url.endsWith("/line-inbox")){
+            const auth=backup.authorize({get:k=>opts.headers[k]},"test",env);
+            if(!auth?.fromDestination) unexpected.push("invalid source");
+            if(outcome==="pending") throw Error("asleep");
+            return Response.json({stored:auth.event.webhookEventId,outcome});
+        }
+        if(url.endsWith("/reply")) replies.push(JSON.parse(opts.body));
+        else if(!url.endsWith("/line-report-cache")) unexpected.push(url);
+        return new Response("ok");
+    });
+    for(const [status,label] of [["saved","บันทึกสำเร็จ"],["duplicate","ไฟล์ซ้ำ"],["pending","ยังไม่ยืนยัน"],["sync_pending","รอซิงก์"]]){
+        const setupData=setup();
+        env=setupData.env;
+        env.DESTINATION_GROUP_ID=dest;
+        outcome=status;
+        await env.INBOX.put("reports:v1",JSON.stringify({audience:createHmac("sha256","test").update("line-group:"+dest).digest("hex")}));
+        const events=[real,group,dest,"C"+"e".repeat(32)].map((groupId,i)=>({
+            type:"message",source:{type:"group",groupId},webhookEventId:"upload"+i,replyToken:"secret-"+i,
+            message:{type:"file",id:String(i+1),fileName:"test.pdf"}
+        }));
+        const body=JSON.stringify({events}),sig=createHmac("sha256","test").update(body).digest("base64"),jobs=[];
+        const res=await worker.fetch(new Request("https://example.invalid/webhook",{method:"POST",body,headers:{"x-line-signature":sig}}),env,{waitUntil:p=>jobs.push(p)});
+        assert.equal(res.status,200);
+        await Promise.all(jobs);
+        assert.equal(replies.length,1);
+        const reply=replies.pop();
+        assert.equal(reply.replyToken,"secret-2");
+        assert.ok(reply.messages[0].text.includes(label));
+        assert.ok(!JSON.stringify([...setupData.rows]).includes("secret-"));
+        assert.deepEqual(setupData.queue,status==="pending"?["upload0","upload1","upload2"]:["upload0","upload1"]);
+        assert.deepEqual(unexpected,[]);
+    }
+});
 test("backup precedes Render; timeout, wrong confirmation and expired LINE download cannot lose original", async () => {
     const { rows, env, queue, accept } = setup();
     assert.equal((await accept()).status, 200);

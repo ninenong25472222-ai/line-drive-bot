@@ -446,7 +446,9 @@ async function handleEvent(event) {
             isAllowedSourceGroup(event, process.env.SOURCE_GROUP_IDS || process.env.SOURCE_GROUP_ID, allowedSourceGroupOptions)
         );
 
-        if (!isAllowedSourceGroup(
+        const destinationUpload = event.backup && getEventGroupId(event) &&
+            getEventGroupId(event) === require("./services/lineReports").destination(process.env);
+        if (!destinationUpload && !isAllowedSourceGroup(
             event,
             process.env.SOURCE_GROUP_IDS || process.env.SOURCE_GROUP_ID,
             allowedSourceGroupOptions
@@ -871,6 +873,7 @@ if (duplicateFile?.id) {
         else if (!appSheetResult?.skipped) syncPending = (await queueSyncRetry({ target: "appsheet", booking, fileName, fileHash, driveFileId: duplicateFile.id, driveUrl: duplicateLink, sheetTitle: "Booking", eventId: event.webhookEventId })) || syncPending;
     }
 
+    event.storageOutcome = "duplicate";
     console.log("LINE_FILE_DUPLICATE", { syncPending, rentalProSyncFailed });
     return true;
 }
@@ -1160,6 +1163,7 @@ drivePublic = driveAccess.public;
 
         console.log("Drive and spreadsheet save completed");
 
+        event.storageOutcome = syncPending || rentalProSyncFailed ? "sync_pending" : "saved";
         console.log("LINE_FILE_STORED", { syncPending, rentalProSyncFailed, review: Boolean(parseWarning) });
         return true;
     } catch (error) {
@@ -1197,7 +1201,7 @@ app.get("/", (req, res) => {
 
 app.get("/health", (req, res) => {
     res.status(200).json({
-        status: "ok", lineInbox: 1
+        status: "ok", lineInbox: 1, groupFileReceipt: 1
     });
 });
 
