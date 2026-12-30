@@ -1208,6 +1208,7 @@ app.get("/health", (req, res) => {
 });
 
 require("./services/lineReports").registerReports(app, middleware(lineConfig), client);
+require("./services/uploadHistory").register(app);
 require("./services/lineBackup").registerBackup(app, express, lineConfig.channelSecret,
     receiveFile, require("./services/lineEventReceiptService").processed);
 

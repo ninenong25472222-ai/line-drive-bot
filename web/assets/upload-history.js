@@ -1,0 +1,45 @@
+(()=>{
+ "use strict";
+ const $=id=>document.getElementById(id),labels={saved:"✅ บันทึกใหม่",duplicate:"♻️ ไฟล์ซ้ำ ไม่เพิ่มรายการ",pending:"⏳ ค้าง / รอซิงก์",failed:"⚠️ ประมวลผลไม่สำเร็จ",legacy:"📁 ประวัติเดิม"};
+ let page=0,rows=[],more=false,busy=false;
+ const token=()=>sessionStorage.getItem("rd_edit_token")||"";
+ const stamp=s=>s&&!Number.isNaN(Date.parse(s))?new Date(s).toLocaleString("th-TH",{timeZone:"Asia/Bangkok",dateStyle:"medium",timeStyle:"medium"}):"—";
+ const kind=r=>r.state==="failed"?"failed":r.state!=="processed"||r.storage_outcome==="sync_pending"?"pending":["saved","duplicate"].includes(r.storage_outcome)?r.storage_outcome:"legacy";
+ const add=(p,tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;p.append(e);return e;};
+ function render(){
+  $("list").replaceChildren();
+  const filtered=rows.filter(r=>(!$("status").value||kind(r)===$("status").value)&&String(r.file_name||"").toLowerCase().includes($("query").value.toLowerCase()));
+  for(const r of filtered){
+   const card=add($("list"),"article","","card"),k=kind(r);
+   add(card,"span",labels[k],"badge "+k);add(card,"h2",r.file_name||"ไม่ทราบชื่อไฟล์");
+   add(card,"small","รับเข้า: "+stamp(r.created_at));add(card,"small","ประมวลผลเสร็จ: "+stamp(r.processed_at));
+   add(card,"small","จำนวนครั้งที่ประมวลผล: "+(r.attempts||1)+" · ไม่ใช่จำนวนไฟล์ซ้ำ");
+   if(/^[\w-]{10,150}$/.test(r.storage_drive_id||"")){
+    const a=add(card,"a","เปิดไฟล์ต้นฉบับ ↗");a.href="https://drive.google.com/file/d/"+r.storage_drive_id+"/view";a.target="_blank";a.rel="noopener noreferrer";
+   }else add(card,"small","ยังไม่มีลิงก์ไฟล์ที่ยืนยัน");
+  }
+  if(!filtered.length)add($("list"),"p","ไม่พบรายการที่ตรงกับตัวกรองในหน้านี้");
+  $("page").textContent="หน้า "+(page+1)+" · "+filtered.length+"/"+rows.length+" รายการ";
+  $("prev").disabled=busy||page===0;$("next").disabled=busy||!more;
+ }
+ async function load(){
+  if(busy)return;
+  if(!token()){$("login").hidden=false;return;}
+  busy=true;$("refresh").disabled=true;render();$("message").textContent="กำลังโหลด… หากเซิร์ฟเวอร์หลับอาจใช้เวลาสักครู่";
+  try{
+   const q=new URLSearchParams({page,day:$("day").value});
+   const r=await fetch("/api/upload-history?"+q,{headers:{"x-booking-edit-token":token()},cache:"no-store"});
+   if(r.status===403){sessionStorage.removeItem("rd_edit_token");$("login").hidden=false;throw Error("กรุณาล็อกอินใหม่");}
+   const data=await r.json();if(!r.ok||!Array.isArray(data.rows))throw Error(data.error||"โหลดประวัติไม่สำเร็จ");
+   rows=data.rows;more=data.hasMore;$("message").textContent="อัปเดต "+stamp(data.checkedAt);
+  }catch(e){rows=[];more=false;$("message").textContent=e.message||"โหลดไม่สำเร็จ";}
+  finally{busy=false;$("refresh").disabled=false;render();}
+ }
+ $("login").onsubmit=e=>{e.preventDefault();sessionStorage.setItem("rd_edit_token",$("pin").value.trim());$("pin").value="";$("login").hidden=true;load();};
+ $("refresh").onclick=load;
+ $("day").onchange=()=>{if(!busy){page=0;load();}};
+ $("query").oninput=render;$("status").onchange=render;
+ $("prev").onclick=()=>{if(!busy&&page){page--;load();}};
+ $("next").onclick=()=>{if(!busy&&more){page++;load();}};
+ load();
+})();
