@@ -94,7 +94,8 @@ async function command(event, client, env=process.env, build=report) {
     if (!to || event?.source?.type!=="group" || event.source.groupId!==to ||
         event.type!=="message" || event.message?.type!=="text" || !event.replyToken || event.mode==="standby") return;
     const name = String(event.message.text || "").trim();
-    const kind = name==="งานวันนี้"?"today":name==="เช็กงาน"||name==="เช็คงาน"?"latest":null;
+    const tomorrow=["เช็กงานพรุ่งนี้","เช็คงานพรุ่งนี้","งานพรุ่งนี้"].includes(name);
+    const kind = tomorrow||name==="งานวันนี้"?"today":name==="เช็กงาน"||name==="เช็คงาน"?"latest":null;
     if (!kind) return;
     if(kind==="latest"){
         const result=await build(kind,thaiTime(Date.now()).slice(0,10),env).catch(()=>"⚠️ โหลดไฟล์ไม่สำเร็จ");
@@ -102,7 +103,7 @@ async function command(event, client, env=process.env, build=report) {
         return client.replyMessage({replyToken:event.replyToken,messages:[typeof result==="string"?{type:"text",text:result}:result]});
     }
     const [text,q] = await Promise.all([
-        build(kind,thaiTime(Date.now()).slice(0,10),env).catch(()=>"⚠️ โหลดรายการไม่สำเร็จ กรุณาลองอีกครั้ง"),
+        build(kind,thaiTime(Date.now()+(tomorrow?86400000:0)).slice(0,10),env).catch(()=>"⚠️ โหลดรายการไม่สำเร็จ กรุณาลองอีกครั้ง"),
         quota(client).catch(()=>null)
     ]);
     if(destination(env)!==to) return;
@@ -177,14 +178,7 @@ function registerReports(app, verify, client) {
     app.post("/line-daily",async(req,res)=>{
         const day=authorizedDay(req,process.env,Date.now());
         if(!day) return res.sendStatus(403);
-        try {
-            const result=await daily(day,client);
-            console.log("LINE_DAILY",day,result);
-            res.json({day,result});
-        } catch(e) {
-            console.warn("LINE_DAILY_FAILED",Number(e?.status)||0);
-            res.sendStatus(503);
-        }
+        return res.json({day,result:"disabled"});
     });
     // Read-only production check. Never call reply or push at startup.
     const to=destination(process.env);

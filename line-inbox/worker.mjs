@@ -51,7 +51,7 @@ async function answer(e,env) {
     if(e.type!=="message" || e.message?.type!=="text" || e.source?.type!=="group" ||
         !/^C[a-f0-9]{32}$/.test(id) || groups.has(id) || !e.replyToken || e.mode==="standby") return;
     const name=String(e.message.text || "").trim();
-    if(!["เช็กงาน","เช็คงาน","งานวันนี้"].includes(name)) return;
+    if(!["เช็กงาน","เช็คงาน","งานวันนี้","เช็กงานพรุ่งนี้","เช็คงานพรุ่งนี้","งานพรุ่งนี้"].includes(name)) return;
     const audience=await mac(env,"line-group:"+id);
     const cached=await env.INBOX.get(cacheKey,"json").catch(()=>null);
     if(cached && cached.audience!==audience) return;
@@ -59,11 +59,11 @@ async function answer(e,env) {
     try { data=await refreshReports(env,cached?3500:20000); }
     catch { data=cached; backup=true; }
     if(!data || data.audience!==audience || Date.now()-data.at>86400000) return;
-    const day=thai(Date.now()).slice(0,10);
+    const tomorrow=name.endsWith("พรุ่งนี้"), day=thai(Date.now()+(tomorrow?86400000:0)).slice(0,10);
     const note=backup?"สำรอง "+thai(data.at).slice(5,10).split("-").reverse().join("/")+" "+thai(data.at).slice(11,16):"";
     const headers={Authorization:"Bearer "+env.CHANNEL_ACCESS_TOKEN,"content-type":"application/json"};
-    let message=name==="งานวันนี้"?data.days[day]:data.latest;
-    if(!message) message="ข้อมูลวันนี้ยังไม่พร้อม";
+    let message=tomorrow||name==="งานวันนี้"?data.days[day]:data.latest;
+    if(!message) message=tomorrow?"ข้อมูลพรุ่งนี้ยังไม่พร้อม":"ข้อมูลวันนี้ยังไม่พร้อม";
     if(typeof message==="string"){
         let quota="";
         if(name==="งานวันนี้") {
@@ -281,10 +281,6 @@ export default {
     },
     async scheduled(controller, env, ctx) {
         if(controller.scheduledTime) ctx.waitUntil(refreshReports(env));
-        // 11:00 UTC = 18:00 Bangkok. Later ticks only retry an unconfirmed delivery.
-        if (new Date(controller.scheduledTime).getUTCHours() === 11) {
-            ctx.waitUntil(dailySummary(env, Date.now()));
-        }
         // Recover even if a queue item expired. Rotate pages so bad entries cannot block later jobs.
         const cursor = await env.INBOX.get("cursor");
         const page = await env.INBOX.list({ prefix: "job:", limit: 20, ...(cursor ? { cursor } : {}) });

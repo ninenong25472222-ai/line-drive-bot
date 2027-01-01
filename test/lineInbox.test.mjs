@@ -174,7 +174,7 @@ test("Workers manual redirect mode fails closed and keeps the job on either 302"
     assert.ok(rows.has("job:ABC") && rows.has("file:ABC"));
 });
 
-test("signed daily cron runs at 18 Bangkok only, retries failures, marks confirmed quota or success",async t=>{
+test("18 Bangkok refreshes cache without daily push",async t=>{
     const {env}=setup();
     const {authorizedDay}=await import("../services/lineReports.js");
     const now=Date.parse("2026-12-25T11:00:00Z");
@@ -197,10 +197,9 @@ test("signed daily cron runs at 18 Bangkok only, retries failures, marks confirm
     }
     await tick(now-900000);
     assert.equal(calls,0);
-    await assert.rejects(tick(now),/daily_unavailable/);
     await tick(now);
     await tick(now);
-    assert.equal(calls,2);
+    assert.equal(calls,0);
 });
 test("first command during Render outage uses dated cache for Group 2 only",async t=>{
     const {env}=setup();
@@ -226,7 +225,7 @@ test("first command during Render outage uses dated cache for Group 2 only",asyn
     await refreshReports(env);
     asleep=true;
     now+=240000;
-    const events=[source,group,dest,"C"+"a".repeat(32)].flatMap(groupId=>["งานวันนี้","เช็กงาน"].map(text=>({
+    const events=[source,group,dest,"C"+"a".repeat(32)].flatMap(groupId=>["งานวันนี้","เช็กงาน","เช็กงานพรุ่งนี้"].map(text=>({
         type:"message",source:{type:"group",groupId},replyToken:groupId+text,message:{type:"text",text}
     })));
     const body=JSON.stringify({events}),sig=createHmac("sha256","test").update(body).digest("base64");
@@ -236,12 +235,13 @@ test("first command during Render outage uses dated cache for Group 2 only",asyn
         await Promise.all(jobs);
     }
     await run();
-    assert.equal(replies.length,2);
+    assert.equal(replies.length,3);
     assert.ok(replies.every(r=>r.replyToken.startsWith(dest)));
     assert.match(replies.find(r=>r.messages[0].type==="text").messages[0].text,/สำรอง.*23:58[\s\S]*26\/12\/2026[\s\S]*0\/300/);
     assert.match(replies.find(r=>r.messages[0].type==="flex").messages[0].contents.body.contents[0].text,/สำรอง/);
     asleep=false;
     await run();
-    assert.equal(replies.length,4);
-    assert.ok(replies.slice(2).every(r=>r.replyToken.startsWith(dest)&&!JSON.stringify(r).includes("สำรอง")));
+    assert.equal(replies.length,6);
+    assert.match(replies.findLast(r=>r.replyToken.endsWith("พรุ่งนี้")).messages[0].text,/27\/12\/2026/);
+    assert.ok(replies.slice(3).every(r=>r.replyToken.startsWith(dest)&&!JSON.stringify(r).includes("สำรอง")));
 });

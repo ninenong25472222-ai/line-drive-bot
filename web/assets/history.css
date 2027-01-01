@@ -1,3 +1,6 @@
+.booking{grid-area:file;min-width:0;font-size:15px;line-height:1.65}
+.booking strong{font-size:13px}.ok{color:#026343}.check,.back{color:#9c4300}.out{color:#075dab}
+.booking h2{font-size:18px}.booking small{font-size:14px}
 body{margin:0;background:linear-gradient(#e1f1ff,transparent 340px),#f5f8fc;color:#123254}
 main>a{text-decoration:none;font-weight:600}
 header,.tools,.card{display:flex;align-items:center;gap:12px}

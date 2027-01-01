@@ -27,7 +27,22 @@ function register(app,env=process.env,request=fetch){
     headers:supabaseApiKeyHeaders(env.RENTALPRO_SUPABASE_SERVICE_ROLE_KEY),redirect:"error",signal:AbortSignal.timeout(15000)});
    if(!r.ok)throw Error("read");
    const data=await r.json();if(!Array.isArray(data))throw Error("data");
-   return res.json({rows:data.slice(0,50),hasMore:data.length>50,page,checkedAt:new Date().toISOString()});
+   const rows=data.slice(0,50);
+   const ids=[...new Set(rows.map(r=>r.storage_drive_id).filter(id=>/^[\w-]{10,150}$/.test(id||"")))];
+   let matches=null;
+   if(ids.length)try{
+    const params=new URLSearchParams({select:"drive_file_id,customer_name,pickup_on,return_on,pickup_time,return_time",
+     drive_file_id:"in.("+ids.join(",")+")",deletion_status:"in.(active,restored)",limit:"1000"});
+    const result=await request(url+"/rest/v1/rental_bookings?"+params,{
+     headers:supabaseApiKeyHeaders(env.RENTALPRO_SUPABASE_SERVICE_ROLE_KEY),redirect:"error",signal:AbortSignal.timeout(12000)});
+    if(result.ok){const list=await result.json();if(Array.isArray(list)&&list.length<1000)matches=list;}
+   }catch{/* Preserve history when booking lookup is unavailable. */}
+   for(const row of rows){
+    const found=matches?.filter(b=>b.drive_file_id===row.storage_drive_id);
+    row.webStatus=!ids.includes(row.storage_drive_id)?"unlinked":!found?"unknown":found.length===0?"missing":found.length===1?"matched":"multiple";
+    if(row.webStatus==="matched")row.booking=found[0];
+   }
+   return res.json({rows,hasMore:data.length>50,page,checkedAt:new Date().toISOString()});
   }catch{return res.status(502).json({error:"โหลดประวัติไม่สำเร็จ กรุณาลองใหม่"});}
  });
 }

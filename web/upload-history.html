@@ -3,12 +3,12 @@
 <title>ประวัติรับไฟล์ · Jiraporn</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f7fb;color:#18344a;font:16px system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:24px 16px}a{color:#0867ab}h1{margin-bottom:4px}p{line-height:1.6}.tools{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}button,input,select{font:inherit;padding:12px;border:1px solid #c9d9e6;border-radius:12px;background:white;color:inherit}button{cursor:pointer}button:disabled{opacity:.5}.primary{background:#096bc2;color:white}input[type=search]{flex:1;min-width:190px}.card{background:white;border:1px solid #dae6ee;border-radius:16px;padding:18px;margin:12px 0;overflow-wrap:anywhere}.badge{display:inline-block;background:#e9f3ff;padding:5px 10px;border-radius:20px;font-weight:700}.saved{background:#dcf6e7}.duplicate{background:#eef0f4}.pending{background:#fff0d5}.failed{background:#ffe5e5}small{display:block;color:#526b7c;line-height:1.8}#message{min-height:30px}nav{display:flex;justify-content:space-between;align-items:center;margin:20px 0}h2{font-size:17px;margin:12px 0}#login{background:#fff;padding:16px;border-radius:12px}footer{font-size:13px;color:#526b7c}
-</style><link rel="stylesheet" href="/assets/history.css"><main>
+</style><link rel="stylesheet" href="/assets/history.css?v=3"><main>
 <a href="/">← กลับหน้าหลัก</a><header><h1>ประวัติรับไฟล์</h1><p>LINE &nbsp; / &nbsp; เวลาประเทศไทย</p></header><div id="counts" aria-label="สรุปในหน้านี้"></div>
 <form id="login" hidden><label>รหัสผู้ดูแล <input id="pin" type="password" autocomplete="current-password" required></label> <button class="primary">เข้าสู่ระบบ</button></form>
-<div class="tools"><input id="day" type="date" aria-label="วันที่รับไฟล์"><input id="query" type="search" placeholder="ค้นหาชื่อไฟล์ในหน้านี้" aria-label="ค้นหาชื่อไฟล์">
+<div class="tools"><input id="day" type="date" aria-label="วันที่รับไฟล์"><input id="query" type="search" placeholder="ค้นหาผู้เช่าหรือชื่อไฟล์" aria-label="ค้นหาผู้เช่าหรือชื่อไฟล์">
 <select id="status" aria-label="สถานะ"><option value="">ทุกสถานะ</option><option value="saved">ใหม่</option><option value="duplicate">ซ้ำ</option><option value="pending">ค้าง/รอซิงก์</option><option value="failed">ประมวลผลไม่สำเร็จ</option><option value="legacy">ประวัติเดิม</option></select><button id="refresh" class="primary">รีเฟรช</button></div>
 <div id="message" role="status" aria-live="polite"></div><section id="list" aria-label="รายการไฟล์"></section>
 <nav><button id="prev">← ก่อนหน้า</button><span id="page"></span><button id="next">ถัดไป →</button></nav>
 <footer>แสดงหน้าละ 50 เหตุการณ์ · ค้นหาและกรองสถานะเฉพาะหน้าที่โหลด · “บันทึกแล้ว” เป็นผลจากระบบ ไม่ใช่การตรวจ Drive ซ้ำแบบสด · ไฟล์ที่ยังรอใน Cloudflare และยังไม่ถึง Render อาจยังไม่ปรากฏ</footer>
-</main><script src="/assets/upload-history.js?v=2" defer></script></html>
+</main><script src="/assets/upload-history.js?v=3" defer></script></html>

@@ -25,3 +25,11 @@ test("invalid page and upstream error do not expose credentials",async()=>{
  assert.equal((await invoke("admin",{page:"-1"},async()=>({ok:true}))).code,400);
  const r=await invoke("admin",{},async()=>{throw Error("secret");});assert.equal(r.code,502);assert.ok(!JSON.stringify(r).includes("secret"));
 });
+test("matches only unique active Drive IDs, never filenames",async()=>{
+ const ids=["aaaaaaaaaaa","bbbbbbbbbbb","ccccccccccc",null];
+ const r=await invoke("admin",{},async url=>({ok:true,json:async()=>url.includes("rental_bookings")?
+ [ids[0],ids[1],ids[1]].map(drive_file_id=>({drive_file_id,customer_name:"Demo"})):
+ ids.map(storage_drive_id=>({storage_drive_id,file_name:"same.pdf"}))}));
+ assert.deepEqual(r.data.rows.map(x=>x.webStatus),["matched","multiple","missing","unlinked"]);
+ assert.equal(r.data.rows.filter(x=>x.booking).length,1);
+});

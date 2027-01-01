@@ -16,13 +16,22 @@
    b.onclick=()=>{$("status").value=key;render();};
   }
   let last="";
-  const filtered=rows.filter(r=>(!$("status").value||kind(r)===$("status").value)&&String(r.file_name||"").toLowerCase().includes($("query").value.toLowerCase()));
+  const filtered=rows.filter(r=>(!$("status").value||kind(r)===$("status").value)&&[r.file_name,r.booking?.customer_name].join(" ").toLowerCase().includes($("query").value.trim().toLowerCase()));
   for(const r of filtered){
    const date=stamp(r.created_at).split(" ").slice(0,3).join(" ");
    if(date!==last){add($("list"),"h3",date);last=date;}
    const card=add($("list"),"article","","card"),k=kind(r);
    add(card,"time",stamp(r.created_at).split(" ").pop());
-   add(card,"span",labels[k],"badge "+k);add(card,"h2",r.file_name||"ไม่ทราบชื่อไฟล์");
+   add(card,"span",labels[k],"badge "+k);
+   const box=add(card,"div","","booking"),b=r.booking;
+   const date=(d,t)=>d?d.split("-").reverse().join("/")+(t?" · "+String(t).slice(0,5):" · ไม่ระบุเวลา"):"ไม่ทราบ";
+   add(box,"strong",({matched:"✓ พบในเว็บ",multiple:"พบหลายรายการในเว็บ",missing:"ไม่พบรายการที่ใช้งานในเว็บ",unlinked:"ไม่มีรหัสไฟล์ให้เทียบ"})[r.webStatus]||"ยังตรวจเว็บไม่ได้",b?"ok":"check");
+   if(b){
+    add(box,"h2",b.customer_name&&b.customer_name!=="-"?b.customer_name:"ยังไม่ระบุผู้เช่า");
+    add(box,"div","ส่งรถ  "+date(b.pickup_on,b.pickup_time),"out");
+    add(box,"div","คืนรถ  "+date(b.return_on,b.return_time),"back");
+   }
+   add(box,"small",r.file_name||"ไม่ทราบชื่อไฟล์");
    const details=add(card,"details","");
    add(details,"summary","รายละเอียดเวลา");
    add(details,"small","รับเข้า: "+stamp(r.created_at));add(details,"small","ประมวลผลเสร็จ: "+stamp(r.processed_at));
