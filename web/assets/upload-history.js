@@ -24,12 +24,12 @@
    add(card,"time",stamp(r.created_at).split(" ").pop());
    add(card,"span",labels[k],"badge "+k);
    const box=add(card,"div","","booking"),b=r.booking;
-   const date=(d,t)=>d?d.split("-").reverse().join("/")+(t?" · "+String(t).slice(0,5):" · ไม่ระบุเวลา"):"ไม่ทราบ";
+   const bookingDate=(d,t)=>d?d.split("-").reverse().join("/")+(t?" · "+String(t).slice(0,5):" · ไม่ระบุเวลา"):"ไม่ทราบ";
    add(box,"strong",({matched:"✓ พบในเว็บ",multiple:"พบหลายรายการในเว็บ",missing:"ไม่พบรายการที่ใช้งานในเว็บ",unlinked:"ไม่มีรหัสไฟล์ให้เทียบ"})[r.webStatus]||"ยังตรวจเว็บไม่ได้",b?"ok":"check");
    if(b){
     add(box,"h2",b.customer_name&&b.customer_name!=="-"?b.customer_name:"ยังไม่ระบุผู้เช่า");
-    add(box,"div","ส่งรถ  "+date(b.pickup_on,b.pickup_time),"out");
-    add(box,"div","คืนรถ  "+date(b.return_on,b.return_time),"back");
+    add(box,"div","ส่งรถ  "+bookingDate(b.pickup_on,b.pickup_time),"out");
+    add(box,"div","คืนรถ  "+bookingDate(b.return_on,b.return_time),"back");
    }
    add(box,"small",r.file_name||"ไม่ทราบชื่อไฟล์");
    const details=add(card,"details","");

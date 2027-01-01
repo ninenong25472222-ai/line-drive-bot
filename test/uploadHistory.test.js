@@ -1,5 +1,8 @@
 const {test}=require("node:test"),assert=require("node:assert/strict");
 const {register}=require("../services/uploadHistory");
+test("history browser script parses",()=>{
+ new (require("node:vm").Script)(require("node:fs").readFileSync(require.resolve("../web/assets/upload-history.js"),"utf8"));
+});
 const env={RENTALPRO_SUPABASE_URL:"https://example.invalid",SUPABASE_ANON_KEY:"anon",RENTALPRO_SUPABASE_SERVICE_ROLE_KEY:"secret"};
 async function invoke(token,query,fetcher){
  let handler;register({get:(path,h)=>{assert.equal(path,"/admin/upload-history");handler=h;}},env,fetcher);
