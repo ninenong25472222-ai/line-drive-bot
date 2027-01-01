@@ -7,7 +7,7 @@
 <a href="/">← กลับหน้าหลัก</a><h1>ประวัติรับไฟล์</h1><p>ตรวจเวลารับไฟล์และผลบันทึกจาก LINE · เวลาไทย</p>
 <form id="login" hidden><label>รหัสผู้ดูแล <input id="pin" type="password" autocomplete="current-password" required></label> <button class="primary">เข้าสู่ระบบ</button></form>
 <div class="tools"><input id="day" type="date" aria-label="วันที่รับไฟล์"><input id="query" type="search" placeholder="ค้นหาชื่อไฟล์ในหน้านี้" aria-label="ค้นหาชื่อไฟล์">
-<select id="status" aria-label="สถานะ"><option value="">ทุกสถานะ</option value="saved">ใหม่</option><option value="duplicate">ซ้ำ</option><option value="pending">ค้าง/รอซิงก์</option><option value="failed">ประมวลผลไม่สำเร็จ</option><option value="legacy">ประวัติเดิม</option></select><button id="refresh" class="primary">รีเฟรช</button></div>
+<select id="status" aria-label="สถานะ"><option value="">ทุกสถานะ</option><option value="saved">ใหม่</option><option value="duplicate">ซ้ำ</option><option value="pending">ค้าง/รอซิงก์</option><option value="failed">ประมวลผลไม่สำเร็จ</option><option value="legacy">ประวัติเดิม</option></select><button id="refresh" class="primary">รีเฟรช</button></div>
 <div id="message" role="status" aria-live="polite"></div><section id="list" aria-label="รายการไฟล์"></section>
 <nav><button id="prev">← ก่อนหน้า</button><span id="page"></span><button id="next">ถัดไป →</button></nav>
 <footer>แสดงหน้าละ 50 เหตุการณ์ · ค้นหาและกรองสถานะเฉพาะหน้าที่โหลด · “บันทึกแล้ว” เป็นผลจากระบบ ไม่ใช่การตรวจ Drive ซ้ำแบบสด · ไฟล์ที่ยังรอใน Cloudflare และยังไม่ถึง Render อาจยังไม่ปรากฏ</footer>
