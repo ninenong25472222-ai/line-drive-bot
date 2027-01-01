@@ -2121,10 +2121,22 @@ async function billExportMonth(key, button) {
   button.textContent = 'กำลังรวมไฟล์…';
   message.textContent = 'กำลังรวมสำเนาบัญชี ' + key + ' …';
   try {
-    var r = await fetch('/api/billing/accounting?month=' + encodeURIComponent(key), { headers: { 'X-Booking-Edit-Token': token }, cache: 'no-store' });
-    var mime = r.headers.get('content-type') || '';
-    if (!r.ok || !mime.includes('application/pdf')) throw new Error(mime.includes('application/json') ? (await r.json()).error : 'ระบบรวมไฟล์ไม่พร้อมใช้งาน');
-    var blob = await r.blob();
+    var r = await fetch('/api/billing/accounting?stream=1&month=' + encodeURIComponent(key), { headers: { 'X-Booking-Edit-Token': token }, cache: 'no-store' });
+    if (!r.ok) throw new Error('เชื่อมต่อระบบบัญชีไม่สำเร็จ ' + r.status);
+    var reader = r.body.getReader(), decoder = new TextDecoder(), tail = '', parts = [], meta;
+    while (true) {
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      var lines = (tail + decoder.decode(chunk.value, {stream:true})).split('\n');
+      tail = lines.pop();
+      for (var line of lines) {
+        if (!line.trim()) continue;
+        if (line.startsWith('{')) { meta = JSON.parse(line); if (meta.error) throw new Error(meta.error); }
+        else parts.push(Uint8Array.from(atob(line), function(c){return c.charCodeAt(0);}));
+      }
+    }
+    var blob = new Blob(parts,{type:'application/pdf'});
+    if (!meta || meta.size !== blob.size || !Number(meta.count) || !(await blob.slice(-64).text()).includes('%%EOF')) throw new Error('รับ PDF ไม่ครบ');
     if (token !== editToken()) return;
     if (await blob.slice(0,5).text() !== '%PDF-') throw new Error('ไฟล์ PDF ไม่สมบูรณ์');
     var link = document.createElement('a');
@@ -2132,7 +2144,7 @@ async function billExportMonth(key, button) {
     link.download = 'accounting-' + key + '.pdf';
     document.body.append(link); link.click(); link.remove();
     setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
-    message.textContent = 'เริ่มดาวน์โหลด ' + link.download + ' · ' + r.headers.get('x-bill-count') + ' ฉบับ';
+    message.textContent = 'เริ่มดาวน์โหลด ' + link.download + ' · ' + meta.count + ' ฉบับ';
   } catch (error) {
     message.textContent = 'ยังไม่ได้ส่งออก ' + key + ' · ' + (error.message || 'กรุณาลองใหม่');
   } finally {
