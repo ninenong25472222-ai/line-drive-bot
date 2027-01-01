@@ -13,9 +13,9 @@ export async function onRequest({ request, env }) {
     if (!r.ok && type.includes("application/json")) return json(await r.json(), r.status);
     if (!r.ok || !type.includes("application/pdf")) throw new Error();
     return new Response(r.body, { headers: {
-      "content-type": "application/pdf", "cache-control": "private, no-store",
+      "content-type": "application/pdf", "cache-control": "private, no-store, no-transform",
       "x-bill-count": r.headers.get("x-bill-count") || "",
-      "content-disposition": "attachment; filename=accounting.pdf"
+      "content-disposition": "inline"
     } });
   } catch { return json({ error: "เชื่อมต่อระบบรวม PDF ไม่สำเร็จ กรุณาลองใหม่" }, 502); }
 }
