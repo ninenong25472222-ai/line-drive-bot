@@ -13,6 +13,14 @@ body{background:#f4f7fb;color:var(--ink);font-size:16px}
 .top #deskNew,.deskActions #bookingBtn{background:var(--blue);color:white}
 .top #deskTax{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#bc4906;color:white;min-height:44px;border:0;border-radius:10px;font-weight:600;padding:8px 14px;cursor:pointer;white-space:nowrap}
 .top #deskTax:hover{background:#983900}
+.top #deskUploads{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#08776e;color:white;min-height:44px;border-radius:10px;font-weight:600;padding:8px 14px;white-space:nowrap;text-decoration:none}
+.top #deskUploads:hover{background:#065e57}
+@media(max-width:760px){
+ .app .top{flex-wrap:wrap;row-gap:10px}
+ .app .top .topActions{width:100%;gap:5px}
+ .app .top :is(#deskUploads,#deskTax,#deskNew){flex:1 1 auto;padding:6px 4px;font-size:14px;white-space:nowrap}
+}
+@media(max-width:420px){.app .top :is(#deskUploads,#deskTax,#deskNew) svg{display:none}}
 @media(max-width:540px){
   .app .top{flex-wrap:wrap;row-gap:10px}
   .app .top .topActions{width:100%;gap:8px}

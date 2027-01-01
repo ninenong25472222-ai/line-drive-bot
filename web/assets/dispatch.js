@@ -63,6 +63,7 @@
   $('calbtn').hidden=true;
   $('today').hidden=true;
   header.querySelector('.topActions').insertAdjacentHTML('beforeend',btn('deskNew','ใบจอง','plus')+btn('deskTax','บิลภาษี','receipt'));
+  $('deskNew').insertAdjacentHTML('beforebegin','<a id="deskUploads" href="/upload-history">'+icon('clock')+'ประวัติไฟล์</a>');
   $('deskNew').onclick=()=>$('bookingBtn').click();
   $('deskTax').onclick=()=>{
     $('billingBtn').click();
