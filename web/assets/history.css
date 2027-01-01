@@ -1,0 +1,32 @@
+body{margin:0;background:linear-gradient(#e1f1ff,transparent 340px),#f5f8fc;color:#123254}
+main>a{text-decoration:none;font-weight:600}
+header,.tools,.card{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;margin:18px 0}
+header>*{margin:0}header p,#message,footer,summary{color:#476582;font-size:14px}
+#counts{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+#counts button{border:2px solid transparent;font-size:14px;padding:8px;color:#264460}
+#counts strong{display:block;font-size:24px}
+#counts [aria-pressed=true]{border-color:#1272d9;box-shadow:0 3px 10px #1360ae1a}
+.failed{background:#ffe4e4;color:#942536}.pending{background:#ffecd2;color:#8c4600}.saved{color:#086348}.duplicate{background:#ebe7ff;color:#59409d}
+.tools{margin:18px 0 8px;gap:8px}.tools>*{min-width:0;min-height:46px}
+.primary{background:#1066ce}
+h3{font-size:16px;margin:18px 0 8px;display:flex;align-items:center;gap:12px}
+h3:after{content:"";background:#d4e1ee;flex:1;height:1px}
+.card{display:grid;grid-template-columns:90px 1fr auto;grid-template-areas:"clock file link" "clock info link" "clock detail link";gap:5px 16px;padding:16px;margin:8px 0;box-shadow:0 3px 10px #13395406}
+time{grid-area:clock;font-variant-numeric:tabular-nums;font-weight:700;color:#115cae}
+h2{grid-area:file;margin:0;font-size:16px}
+.badge{grid-area:info;font-size:13px;padding:4px 9px;justify-self:start}
+details{grid-area:detail}summary{cursor:pointer;padding:4px 0}
+.card>a,.card>small{grid-area:link}
+.card>a{background:#eaf4ff;padding:11px 14px;border-radius:12px;text-decoration:none;font-weight:600;color:#095da9}
+.card>a:hover,.primary:hover{background:#114d95;color:white}
+footer{margin-top:24px;line-height:1.7}
+@media(max-width:700px){
+ main{padding:18px 12px}header{display:block}h1{font-size:26px}
+ #counts{grid-template-columns:repeat(3,1fr)}
+ .tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .tools input[type=search]{grid-column:1/-1;grid-row:1;min-width:0}
+ .tools button{grid-column:1/-1}
+ .card{grid-template-columns:1fr auto;grid-template-areas:"clock info" "file file" "detail detail" "link link";padding:14px;gap:8px}
+ .card>a{text-align:center}nav{font-size:13px}nav button{padding:10px 6px}
+}

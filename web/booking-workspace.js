@@ -49,7 +49,7 @@
   function missingDocumentFields(input) {
     var data = documentBookingData(input), fields = [
       ['booking_no', 'เลขที่ใบจอง'], ['customer_name', 'ชื่อลูกค้า'], ['car', 'รถคันที่จอง'],
-      ['pickup_date', 'วันรับรถ'], ['pickup_time', 'เวลารับรถ'], ['pickup_location', 'สถานที่รับรถ'],
+      ['pickup_date', 'วันส่งรถ'], ['pickup_time', 'เวลาส่งรถ'], ['pickup_location', 'สถานที่ส่งรถ'],
       ['return_date', 'วันคืนรถ'], ['return_time', 'เวลาคืนรถ'], ['return_location', 'สถานที่คืนรถ']
     ];
     if (!(Number(data.daily_rate) > 0 || Number(data.service_total) > 0)) fields.push(['__price__', 'ราคาค่าเช่าหรือยอดบริการ']);
@@ -213,7 +213,7 @@
       '<div class="modalBg" id="bookingPreviewModal" hidden><section class="modal bookingPreviewModal" aria-labelledby="bookingPreviewTitle"><div class="modalHead"><h2 id="bookingPreviewTitle">ดูร่างใบจองจากข้อมูลระบบ</h2><button class="btn" id="bookingPreviewClose" type="button">ปิด</button></div><p class="bookingPreviewHint">นี่คือร่างจากข้อมูลที่บันทึกในระบบ ไม่ใช่ไฟล์ต้นฉบับจาก Google Drive ตรวจข้อมูลก่อน แล้วค่อยดาวน์โหลดเมื่อจำเป็น</p><div class="bookingPreviewBody"><img class="bookingPreviewImage" id="bookingPreviewImage" alt="ตัวอย่างใบจอง"></div><div class="modalFoot"><button class="btn" id="bookingPreviewCancel" type="button">ปิด</button><button class="btn save" id="bookingPreviewDownload" type="button">ดาวน์โหลด PDF</button></div></section></div>',
       '<div class="modalBg" id="carsModal" hidden><section class="modal carModal" role="dialog" aria-modal="true" aria-labelledby="fleetTitle">',
       '<div class="modalHead"><h2 id="fleetTitle">ข้อมูลรถ</h2><button class="btn save" id="carsNew" type="button">＋ เพิ่มรถ</button><button class="btn" id="carsClose" type="button">ปิด</button></div>',
-      '<section id="avPane" hidden><div class="avDates"><label>วันรับรถ<input id="av_pickup_date" class="ctl" type="date"></label><label>เวลารับ<input id="av_pickup_time" class="ctl" type="time"></label><label>วันคืนรถ<input id="av_return_date" class="ctl" type="date"></label><label>เวลาคืน<input id="av_return_time" class="ctl" type="time"></label></div>',
+      '<section id="avPane" hidden><div class="avDates"><label>วันส่งรถ<input id="av_pickup_date" class="ctl" type="date"></label><label>เวลารับ<input id="av_pickup_time" class="ctl" type="time"></label><label>วันคืนรถ<input id="av_return_date" class="ctl" type="date"></label><label>เวลาคืน<input id="av_return_time" class="ctl" type="time"></label></div>',
       '<div class="avBar"><label>เผื่อล้างรถ <select id="avGap"><option value="0">ไม่เผื่อ</option><option value="30">30 นาที</option><option value="60">1 ชม.</option><option value="120">2 ชม.</option></select></label><label><input id="avOnly" type="checkbox"> รุ่นที่ว่าง</label><button type="button" id="avRefresh">รีเฟรช</button></div>',
       '<div class="avHelp">แตะทะเบียนเพื่อออกใบจอง <span id="avClock"></span></div><div id="avResults" aria-live="polite"></div></section>',
       '<div id="fleetBrowse"><button id="checkAvailability" type="button">เช็กรถว่าง <span>เลือกวันรับ–คืน ›</span></button><div id="fleetCounts"></div><div class="fleetTools"><input type="search" class="ctl" id="fleetQuery" placeholder="ค้นหาทะเบียน รหัส รุ่น สี หรือปี" aria-label="ค้นหารถ"><select class="ctl" id="fleetGroup" aria-label="แบ่งกลุ่มรถ"><option value="model">แยกตามรุ่น</option><option value="brand">แยกตามยี่ห้อ</option><option value="status">แยกตามสถานะ</option><option value="year">แยกตามปีรถ</option><option value="color">แยกตามสี</option></select></div>',
@@ -371,7 +371,7 @@
     const panel = by('avResults');
     const report = FleetAvailability.summarize(cars,lastBookings,chosenDates(),gapMinutes());
     if (!report) {
-      panel.innerHTML = '<p role="alert">เลือกวันและเวลาให้ครบ โดยคืนรถหลังเวลารับรถ</p>'; return;
+      panel.innerHTML = '<p role="alert">เลือกวันและเวลาให้ครบ โดยคืนรถหลังเวลาส่งรถ</p>'; return;
     }
     const groups = report.groups.filter(g=>!by('avOnly').checked || g.available>0);
     const unresolved = report.unknown.length + report.undated.length;
@@ -477,7 +477,7 @@
     by('bookingDuration').textContent = 'ระยะเวลาเช่า: ' + totals.days + ' วัน ' + totals.hours + ' ชั่วโมง ' + totals.minutes + ' นาที';
     by('bookingTotal').textContent = 'ยอดค่าเช่ารวมภาษี ' + totals.rentalTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท';
     by('bookingCharge').textContent = 'คิดค่าเช่า ' + totals.billableDays + ' วัน (ฟรีช่วงเกินรอบวัน ' + Math.floor(totals.lateFreeMinutes / 60) + ' ชม. ' + (totals.lateFreeMinutes % 60) + ' นาที) × ' + totals.dailyRate.toLocaleString('th-TH') + ' + ค่ารับ-ส่ง ' + totals.deliveryFee.toLocaleString('th-TH') + ' = ค่าบริการ ' + totals.serviceTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (totals.vat ? ' · VAT ' + totals.vat.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + (totals.withholding ? ' · หัก ณ ที่จ่าย ' + totals.withholding.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
-    by('bookingPaymentSummary').textContent = 'มัดจำคืนได้ ' + totals.securityDeposit.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' − ยอดจอง ' + totals.bookingAdvance.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' − หัก ณ ที่จ่าย ' + totals.withholding.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' = ชำระวันรับรถ ' + Math.max(0, totals.amountDue).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท' + (totals.credit ? ' · เครดิตคงเหลือ ' + totals.credit.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท' : '');
+    by('bookingPaymentSummary').textContent = 'มัดจำคืนได้ ' + totals.securityDeposit.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' − ยอดจอง ' + totals.bookingAdvance.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' − หัก ณ ที่จ่าย ' + totals.withholding.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' = ชำระวันส่งรถ ' + Math.max(0, totals.amountDue).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท' + (totals.credit ? ' · เครดิตคงเหลือ ' + totals.credit.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท' : '');
     form.dataset.serviceTotal = String(totals.serviceTotal);
     updateBookingWarning(lastBookings && bookingRisk(Object.fromEntries(new FormData(form)),lastBookings));
   }

@@ -262,7 +262,7 @@ test("Dashboard exposes a monthly booking summary with archive breakdown and CSV
   assert.match(source, /id="summaryExport"[^>]*>ดาวน์โหลด CSV/);
   assert.match(source, /function renderMonthlySummary/);
   assert.match(source, /ค่าบริการรายการใช้งาน/);
-  assert.match(source, /ยอดคาดว่าจะชำระวันรับรถ/);
+  assert.match(source, /ยอดคาดว่าจะชำระวันส่งรถ/);
   assert.match(source, /function monthlySummaryCsv/);
   assert.match(summary, /row\.duplicate_of \|\| row\._duplicate/);
   assert.match(summary, /cancelledService/);

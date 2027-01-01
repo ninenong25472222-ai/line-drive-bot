@@ -473,7 +473,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
   <div class="today" id="today"></div>
   <div class="stats">
     <div><b id="sTotal">—</b><span>รายการ</span></div>
-    <div><b id="sSoon">—</b><span>รับ/คืน ภายใน 48 ชม.</span></div>
+    <div><b id="sSoon">—</b><span>ส่ง/คืน ภายใน 48 ชม.</span></div>
     <div><b id="sOther">—</b><span>Other</span></div>
     <button class="statAction w" id="sBadAction" type="button" data-quick-filter="incomplete" aria-pressed="false"><b id="sBad">—</b><span>ข้อมูลวัน/เวลาไม่ครบ</span></button>
     <button class="statAction w" id="sDupAction" type="button" data-quick-filter="duplicates" aria-pressed="false"><b id="sDup">—</b><span>สำเนาไฟล์ซ้ำ</span></button>
@@ -498,7 +498,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
       <option value="">Booking + Other</option><option value="booking">เฉพาะ Booking</option><option value="other">เฉพาะ Other</option>
     </select>
     <select class="ctl" id="lifecycle" aria-label="สถานะถังขยะ"><option value="active">ใช้งานอยู่</option><option value="">ทุกสถานะถังขยะ</option><option value="review">อยู่ในถังขยะ / รอยืนยัน</option><option value="deleted">ลบถาวรแล้ว</option></select>
-    <select class="ctl" id="rentalStatus" aria-label="สถานะการให้บริการ"><option value="">ทุกสถานะงาน</option><option value="scheduled">รอส่งรถ</option><option value="delivered">ส่งรถแล้ว</option><option value="returned">รับรถคืนแล้ว</option><option value="cancelled">ยกเลิก</option></select>
+    <select class="ctl" id="rentalStatus" aria-label="สถานะการให้บริการ"><option value="">ทุกสถานะงาน</option><option value="scheduled">รอส่งรถ</option><option value="delivered">ส่งรถแล้ว</option><option value="returned">รับคืนแล้ว</option><option value="cancelled">ยกเลิก</option></select>
     <label class="chip"><input id="hideDup" type="checkbox" checked> ซ่อนสำเนาไฟล์ซ้ำ</label><label class="chip"><input id="onlyDup" type="checkbox"> แสดงเฉพาะสำเนาไฟล์ซ้ำ</label></div></details>
   </section>
 
@@ -542,9 +542,9 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
       <label>เลขจอง<input class="ctl" name="booking_no"></label>
       <label class="wide">จับคู่รถในทะเบียน<input class="ctl editCarSearch" id="editCarSearch" type="search" placeholder="ค้นหาด้วยชื่อรุ่น รหัสรถ หรือทะเบียนรถ" autocomplete="off"><select class="ctl editCarPicker" name="car_picker" id="editCarPicker" aria-label="เลือกรถจากทะเบียน"></select><small class="editCarMeta" id="editCarStatus" role="status">ค้นหารถจากชื่อ รุ่น รหัส หรือทะเบียน แล้วเลือกรถที่ต้องการ รถที่มีคิวชนจะเลือกไม่ได้</small></label>
       <input type="hidden" name="car_id"><input type="hidden" name="car">
-      <label>วันรับรถ<input class="ctl" name="pickup_date" type="date"></label>
-      <label>เวลารับรถ<input class="ctl" name="pickup_time" type="time"></label>
-      <label class="wide">สถานที่รับรถ<input class="ctl" name="pickup_location"></label>
+      <label>วันส่งรถ<input class="ctl" name="pickup_date" type="date"></label>
+      <label>เวลาส่งรถ<input class="ctl" name="pickup_time" type="time"></label>
+      <label class="wide">สถานที่ส่งรถ<input class="ctl" name="pickup_location"></label>
       <label>วันคืนรถ<input class="ctl" name="return_date" type="date"></label>
       <label>เวลาคืนรถ<input class="ctl" name="return_time" type="time"></label>
       <label class="wide">สถานที่คืนรถ<input class="ctl" name="return_location"></label>
@@ -589,7 +589,7 @@ body{background:radial-gradient(ellipse at 100% 0,#e0efeb 0,transparent 33%),var
 <div class="modalBg" id="reparseModal" hidden>
   <section class="modal reparseModal" aria-labelledby="reparseTitle">
     <div class="modalHead"><h2 id="reparseTitle">อ่านไฟล์ใบจองอีกครั้ง</h2><button class="btn" id="reparseClose" type="button">ปิด</button></div>
-    <p class="muted">อ่าน PDF เดียวกันครั้งเดียวต่อรอบ เทียบชื่อและเวลารับ–คืนกับข้อมูลเดิมและรายการที่อ้างถึงไฟล์หรือเลขจองเดียวกัน หากข้อมูลขัดกันจะไม่บันทึกแถวนั้น</p>
+    <p class="muted">อ่าน PDF เดียวกันครั้งเดียวต่อรอบ เทียบชื่อและเวลาส่ง–คืนกับข้อมูลเดิมและรายการที่อ้างถึงไฟล์หรือเลขจองเดียวกัน หากข้อมูลขัดกันจะไม่บันทึกแถวนั้น</p>
     <div class="reparseList" id="reparseList" aria-live="polite"></div>
     <div class="muted" id="reparseStatus" role="status" style="margin-top:10px"></div>
     <div class="modalFoot"><button class="btn" id="reparseCancel" type="button">ยกเลิก</button><button class="btn save" id="reparseStart" type="button">เริ่มอ่านไฟล์</button></div>
@@ -889,8 +889,8 @@ function card(e) {
   if (r.deletion_status === 'pending_permanent_delete') trashAction = '<button type="button" disabled>รอลบไฟล์ถาวร</button>';
   if (r.deletion_status === 'deleted') trashAction = '<button type="button" disabled>ลบไฟล์ถาวรแล้ว</button>';
   if (r.deletion_status === 'move_failed') trashAction = '<button class="trash" type="button" data-delete-now="' + esc(r.id) + '">ลบรายการจอง</button>';
-  var rentalStatusLabel = r.status === 'ผิดพลาด' ? 'ข้อมูลผิดพลาด' : ({ scheduled: 'รอส่งรถ', delivered: 'ส่งรถแล้ว', returned: 'รับรถคืนแล้ว', cancelled: 'ยกเลิกแล้ว' }[r._rentalStatus] || 'รอส่งรถ');
-  var operationalActions = r.status === 'ผิดพลาด' || r._inTrash ? '' : (r._rentalStatus === 'scheduled' ? '<button class="opDelivered" type="button" data-op-action="mark_delivered" data-op-id="' + esc(r.id) + '">ส่งรถเสร็จ</button><button class="opCancel" type="button" data-op-action="cancel_booking" data-op-id="' + esc(r.id) + '">ยกเลิก</button>' : r._rentalStatus === 'delivered' ? '<button class="opReturned" type="button" data-op-action="mark_returned" data-op-id="' + esc(r.id) + '">รับรถคืนแล้ว</button>' : r._rentalStatus === 'cancelled' && r.rental_status === 'cancelled' ? '<button class="opRestore" type="button" data-op-action="reopen_booking" data-op-id="' + esc(r.id) + '">กู้คืนเข้าคิว</button>' : '');
+  var rentalStatusLabel = r.status === 'ผิดพลาด' ? 'ข้อมูลผิดพลาด' : ({ scheduled: 'รอส่งรถ', delivered: 'ส่งรถแล้ว', returned: 'รับคืนแล้ว', cancelled: 'ยกเลิกแล้ว' }[r._rentalStatus] || 'รอส่งรถ');
+  var operationalActions = r.status === 'ผิดพลาด' || r._inTrash ? '' : (r._rentalStatus === 'scheduled' ? '<button class="opDelivered" type="button" data-op-action="mark_delivered" data-op-id="' + esc(r.id) + '">ส่งรถเสร็จ</button><button class="opCancel" type="button" data-op-action="cancel_booking" data-op-id="' + esc(r.id) + '">ยกเลิก</button>' : r._rentalStatus === 'delivered' ? '<button class="opReturned" type="button" data-op-action="mark_returned" data-op-id="' + esc(r.id) + '">รับคืนแล้ว</button>' : r._rentalStatus === 'cancelled' && r.rental_status === 'cancelled' ? '<button class="opRestore" type="button" data-op-action="reopen_booking" data-op-id="' + esc(r.id) + '">กู้คืนเข้าคิว</button>' : '');
   return '<article class="card ' + (r._oth ? 'o ' : '') + e.t + '" data-booking-id="' + esc(r.id || '') + '"><div class="cardHead">' +
     '<button class="sum" type="button" aria-expanded="false"><i class="bar"></i><span class="tm">' + esc(e.tm || '--:--') + '</span>' +
     '<span class="mn"><span class="tag ' + e.t + '">' + (p ? 'ส่งรถ' : (stay ? 'เช่าอยู่' : 'คืนรถ')) + '</span>' +
@@ -916,7 +916,7 @@ function card(e) {
     (r._inTrash && r.trash_reason ? '<div class="wide"><label>เหตุผลถังขยะ</label><b>' + esc(r.trash_reason) + '</b></div>' : '') +
     (r._cancelled && r.cancellation_reason ? '<div class="wide"><label>เหตุผลที่ยกเลิก</label><b>' + esc(r.cancellation_reason) + '</b></div>' : '') +
     (r.ocr_review_status !== 'confirmed' && (r.source === 'LINE' || r.company) ? '<div class="wide"><label>ตรวจผลอ่านไฟล์</label><span class="muted">ยืนยันหลังเทียบชื่อ รถ วันและเวลากับไฟล์ต้นฉบับ</span><div><button class="reviewBtn" type="button" data-confirm-ocr="' + esc(r.id) + '">ยืนยันข้อมูลที่ตรวจแล้ว</button></div></div>' : '') +
-    (Array.isArray(r.rental_status_history) && r.rental_status_history.length ? '<div class="wide"><label>ประวัติการดำเนินงาน</label><b>' + r.rental_status_history.map(function (entry) { var state = { scheduled: 'รอส่งรถ', delivered: 'ส่งรถแล้ว', returned: 'รับรถคืนแล้ว', cancelled: 'ยกเลิก' }; var at = entry.at && !Number.isNaN(Date.parse(entry.at)) ? new Date(entry.at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) : ''; return esc(state[entry.to] || entry.to || '') + (at ? ' · ' + esc(at) : '') + (entry.reason ? ' · ' + esc(entry.reason) : ''); }).join('<br>') + '</b></div>' : '') +
+    (Array.isArray(r.rental_status_history) && r.rental_status_history.length ? '<div class="wide"><label>ประวัติการดำเนินงาน</label><b>' + r.rental_status_history.map(function (entry) { var state = { scheduled: 'รอส่งรถ', delivered: 'ส่งรถแล้ว', returned: 'รับคืนแล้ว', cancelled: 'ยกเลิก' }; var at = entry.at && !Number.isNaN(Date.parse(entry.at)) ? new Date(entry.at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) : ''; return esc(state[entry.to] || entry.to || '') + (at ? ' · ' + esc(at) : '') + (entry.reason ? ' · ' + esc(entry.reason) : ''); }).join('<br>') + '</b></div>' : '') +
     (Array.isArray(r.change_history) && r.change_history.length ? '<div class="wide"><label>ประวัติแก้ไขราคา รถ และข้อมูล</label><div class="auditLine">' + r.change_history.slice(-8).reverse().map(function (entry) { var at = entry.at && !Number.isNaN(Date.parse(entry.at)) ? new Date(entry.at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) : ''; var labels = { daily_rate: 'ราคา/วัน', service_total: 'ค่าบริการ', delivery_fee: 'ค่ารับส่ง', booking_deposit: 'ยอดจอง', security_deposit: 'มัดจำ', car: 'ชื่อรถ', car_id: 'จับคู่ทะเบียน', pickup_date: 'วันส่ง', pickup_time: 'เวลาส่ง', return_date: 'วันคืน', return_time: 'เวลาคืน', deletion_status: 'ถังขยะ', status: 'สถานะ', ocr_review_status: 'ตรวจ OCR' }; var changes = Object.keys(entry.changes || {}).map(function (key) { var change = entry.changes[key] || {}; return esc(labels[key] || key) + ': ' + esc(JSON.stringify(change.from)) + ' → ' + esc(JSON.stringify(change.to)); }).join(' · '); return '<div>' + esc(at) + (at ? ' · ' : '') + changes + (entry.actor ? ' · ' + esc(entry.actor) : '') + '</div>'; }).join('') + '</div></div>' : '') +
     (r.pricing_snapshot ? '<div class="wide"><label>หลักฐานวิธีคำนวณราคา</label><b>' + esc(r.pricing_snapshot.daily_rate) + ' × ' + esc(r.pricing_snapshot.billable_days) + ' วัน + ค่ารับส่ง ' + esc(r.pricing_snapshot.delivery_fee) + ' = ' + esc(r.pricing_snapshot.service_total) + ' บาท · ฟรีล่าช้า ' + esc(r.pricing_snapshot.late_free_minutes) + ' นาที' + (r.pricing_snapshot.captured_at ? ' · ' + esc(new Date(r.pricing_snapshot.captured_at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })) : '') + '</b></div>' : '') +
     (r.sync_status && Object.values(r.sync_status).some(function (item) { return item && ['queued','failed','processing'].includes(item.state); }) ? '<div class="wide"><span class="syncBadge">มีงานซิงก์ค้าง</span> <button type="button" class="reviewBtn" data-open-sync="1">ดูคิวงานซิงก์</button></div>' : '') +
@@ -1193,7 +1193,7 @@ function editMoneyPreview(row) {
   };
   $('editTaxCompanyRow').hidden = !formData.wants_tax_invoice;
   var totals = window.RentalBookingMath.calculate(formData), summary = $('editMoneySummary');
-  summary.textContent = (totals.validDuration ? totals.days + ' วัน ' + totals.hours + ' ชั่วโมง ' + totals.minutes + ' นาที' : 'ตรวจวันและเวลาเช่า') + ' · ค่าบริการ ' + totals.serviceTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท' + (formData.wants_tax_invoice ? ' · VAT 7% ' + totals.vat.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + (formData.withhold_tax_5 ? ' · หัก ณ ที่จ่าย 5% ' + totals.withholding.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + ' · ชำระวันรับรถ ' + Math.max(0, totals.amountDue).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท';
+  summary.textContent = (totals.validDuration ? totals.days + ' วัน ' + totals.hours + ' ชั่วโมง ' + totals.minutes + ' นาที' : 'ตรวจวันและเวลาเช่า') + ' · ค่าบริการ ' + totals.serviceTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท' + (formData.wants_tax_invoice ? ' · VAT 7% ' + totals.vat.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + (formData.withhold_tax_5 ? ' · หัก ณ ที่จ่าย 5% ' + totals.withholding.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + ' · ชำระวันส่งรถ ' + Math.max(0, totals.amountDue).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท';
 }
 async function openEdit(id) {
   var row = rows.find(function (r) { return String(r.id) === String(id); });
@@ -1276,7 +1276,7 @@ async function runLifecycleAction(id, action) {
 }
 function httpErr(status) { var e = new Error('HTTP ' + status); e.status = status; return e; }
 function openRentalStatus(id, action) {
-  var labels = { mark_delivered: 'ยืนยันส่งรถเสร็จแล้ว', mark_returned: 'ยืนยันรับรถคืนแล้ว', cancel_booking: 'ยกเลิกรายการจอง', reopen_booking: 'กู้คืนรายการเข้าคิวรถ' };
+  var labels = { mark_delivered: 'ยืนยันส่งรถเสร็จแล้ว', mark_returned: 'ยืนยันรับคืนแล้ว', cancel_booking: 'ยกเลิกรายการจอง', reopen_booking: 'กู้คืนรายการเข้าคิวรถ' };
   var row = rows.find(function (item) { return String(item.id) === String(id); });
   if (!row || !labels[action]) return;
   view.rentalStatusId = id; view.rentalStatusAction = action;
@@ -1300,7 +1300,7 @@ async function submitRentalStatus(event) {
     if (!response.ok) { var failure = httpErr(response.status); failure.message = updated.error || failure.message; throw failure; }
     try { sessionStorage.setItem('rd_edit_token', token); } catch (e) {}
     rows = rows.map(function (row) { return String(row.id) === String(updated.id) ? prep(updated) : row; });
-    closeRentalStatus(); refreshAll(); showLifecycleToast({ mark_delivered: 'บันทึกว่าส่งรถแล้ว', mark_returned: 'บันทึกรับรถคืนแล้ว', cancel_booking: 'ยกเลิกรายการและเก็บประวัติไว้แล้ว', reopen_booking: 'กู้คืนรายการเข้าคิวรถแล้ว' }[action]);
+    closeRentalStatus(); refreshAll(); showLifecycleToast({ mark_delivered: 'บันทึกว่าส่งรถแล้ว', mark_returned: 'บันทึกรับคืนแล้ว', cancel_booking: 'ยกเลิกรายการและเก็บประวัติไว้แล้ว', reopen_booking: 'กู้คืนรายการเข้าคิวรถแล้ว' }[action]);
   } catch (error) {
     if (error.status === 403) { try { sessionStorage.removeItem('rd_edit_token'); } catch (e) {} $('rentalStatusError').textContent = 'รหัสผู้ดูแลไม่ถูกต้อง'; }
     else $('rentalStatusError').textContent = error.message || 'บันทึกไม่สำเร็จ ลองอีกครั้ง';
@@ -1392,7 +1392,7 @@ function incompleteFileRows() {
   return rows.filter(needsBookingRead);
 }
 function checkedBookingFields(row, pdf, all) {
-  const labels = {customer_name:'ชื่อ',pickup_date:'วันรับ',pickup_time:'เวลารับ',return_date:'วันคืน',return_time:'เวลาคืน'};
+  const labels = {customer_name:'ชื่อ',pickup_date:'วันส่ง',pickup_time:'เวลาส่ง',return_date:'วันคืน',return_time:'เวลาคืน'};
   const norm = v=>String(v || '').trim().replace(/\s+/g,' ').toLowerCase();
   const file = bookingPdfId(row), number = norm(row.booking_no);
   const peers = all.filter(r=>r.id!==row.id && liveBooking(r) &&
@@ -1420,7 +1420,7 @@ function checkedBookingFields(row, pdf, all) {
   const filled={...row,...patch};
   if (filled.pickup_date && filled.return_date && (filled.return_date < filled.pickup_date ||
     (filled.return_date===filled.pickup_date && filled.pickup_time && filled.return_time && filled.return_time<=filled.pickup_time)))
-    throw Error('วันคืนต้องอยู่หลังวันรับ กรุณาตรวจต้นฉบับ');
+    throw Error('วันคืนต้องอยู่หลังวันส่ง กรุณาตรวจต้นฉบับ');
   if (!Object.keys(patch).length) throw Error('ไม่พบข้อมูลที่ขาดใน PDF');
   const unverified=Object.keys(patch).filter(field=>!peers.some(r=>norm(r[field])===norm(patch[field])));
   if (unverified.length && (pdf.usedOcrFallback || !(pdf.pickup_date && pdf.return_date) &&
@@ -1699,7 +1699,7 @@ function renderMonthlySummary() {
     ['ค่าบริการรายการใช้งาน', summaryMoney(totals.service) + ' บาท', 'ไม่รวมภาษีและเงินมัดจำ'],
     ['VAT 7%', summaryMoney(totals.vat) + ' บาท', 'เฉพาะรายการใช้งานที่เลือกใบกำกับภาษี'],
     ['หัก ณ ที่จ่าย 5%', summaryMoney(totals.withholding) + ' บาท', 'เฉพาะรายการใช้งานที่เลือกหักภาษี'],
-    ['ยอดคาดว่าจะชำระวันรับรถ', summaryMoney(totals.due) + ' บาท', 'คำนวณจากยอดจอง มัดจำ และภาษี'],
+    ['ยอดคาดว่าจะชำระวันส่งรถ', summaryMoney(totals.due) + ' บาท', 'คำนวณจากยอดจอง มัดจำ และภาษี'],
     ['ยอดโอนจอง', summaryMoney(totals.advance) + ' บาท', 'รายการใช้งานของเดือนนี้'],
     ['เงินมัดจำคืนได้', summaryMoney(totals.security) + ' บาท', 'แสดงแยก ไม่รวมเป็นรายได้ค่าบริการ']
   ];
@@ -1708,7 +1708,7 @@ function renderMonthlySummary() {
   html += '<section class="summarySection"><h3>สรุปตามรถ</h3><div class="summaryTableWrap"><table class="summaryTable"><thead><tr><th>รถ</th><th class="money">รายการใช้งาน</th><th class="money">ค่าบริการ</th><th class="money">ถังขยะทั้งหมด · ค่าบริการไม่ยกเลิก</th><th class="money">ยกเลิก/ผิดพลาด</th></tr></thead><tbody>';
   html += report.cars.length ? report.cars.map(function (car) { return '<tr><td>' + esc(car.name) + '</td><td class="money">' + car.count + '</td><td class="money">' + summaryMoney(car.service) + '</td><td class="money">' + car.archivedCount + ' · ' + summaryMoney(car.archivedService) + '</td><td class="money">' + car.cancelledCount + ' · ' + summaryMoney(car.cancelledService) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="summaryEmpty">ไม่มีรายการของเดือนนี้</td></tr>';
   html += '</tbody></table></div></section>';
-  html += '<section class="summarySection"><h3>รายการจองในเดือนนี้</h3><div class="summaryTableWrap"><table class="summaryTable"><thead><tr><th>วันส่งรถ</th><th>เลขจอง</th><th>ลูกค้า / รถ</th><th>สถานะ</th><th class="money">ค่าบริการ</th><th class="money">VAT</th><th class="money">หัก ณ ที่จ่าย</th><th class="money">คาดว่าชำระวันรับรถ</th></tr></thead><tbody>';
+  html += '<section class="summarySection"><h3>รายการจองในเดือนนี้</h3><div class="summaryTableWrap"><table class="summaryTable"><thead><tr><th>วันส่งรถ</th><th>เลขจอง</th><th>ลูกค้า / รถ</th><th>สถานะ</th><th class="money">ค่าบริการ</th><th class="money">VAT</th><th class="money">หัก ณ ที่จ่าย</th><th class="money">คาดว่าชำระวันส่งรถ</th></tr></thead><tbody>';
   html += report.rows.length ? report.rows.map(function (item) {
     var state = item.cancelled ? (item.status || 'ยกเลิก/ผิดพลาด') : item.archived ? 'ถังขยะ / เก็บถาวร' : (item.status || 'ใช้งาน');
     var stateClass = item.cancelled ? 'cancelled' : item.archived ? 'archived' : '';
@@ -1720,7 +1720,7 @@ function renderMonthlySummary() {
 function monthlySummaryCsv() {
   var report = monthlySummaryData();
   function cell(value) { var text = String(value == null ? '' : value); if (/^[=+@-]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; }
-  var records = [['เดือนส่งรถ', 'วันส่งรถ', 'เวลา', 'เลขจอง', 'ลูกค้า', 'รถ', 'สถานะรายงาน', 'สถานะจอง', 'ค่าบริการ', 'VAT', 'หัก ณ ที่จ่าย', 'ยอดโอนจอง', 'เงินมัดจำ', 'คาดว่าชำระวันรับรถ']];
+  var records = [['เดือนส่งรถ', 'วันส่งรถ', 'เวลา', 'เลขจอง', 'ลูกค้า', 'รถ', 'สถานะรายงาน', 'สถานะจอง', 'ค่าบริการ', 'VAT', 'หัก ณ ที่จ่าย', 'ยอดโอนจอง', 'เงินมัดจำ', 'คาดว่าชำระวันส่งรถ']];
   report.rows.forEach(function (item) { records.push([report.month, item.pickup, item.row.pickup_time || '', item.row.booking_no || '', item.row.customer_name || '', item.row.car || '', item.cancelled ? 'ยกเลิก/ผิดพลาด' : item.archived ? 'ถังขยะ/เก็บถาวร' : 'ใช้งาน', item.status, summaryMoney(item.service / 100), summaryMoney(item.vat / 100), summaryMoney(item.withholding / 100), summaryMoney(item.advance / 100), summaryMoney(item.security / 100), summaryMoney(item.cancelled ? 0 : item.due / 100)]); });
   var blob = new Blob(['\ufeff' + records.map(function (record) { return record.map(cell).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   var url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'Rental-Summary-' + report.month + '.csv'; document.body.appendChild(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
@@ -1996,7 +1996,7 @@ function billReset() {
   $('billItems').innerHTML = ''; billAddItem({ desc: 'บริการรถเช่า', qty: 1, price: 0 }); billSyncDocument(); billCalculate();
 }
 function billDescription(row) {
-  var dates = row._p ? ' วันที่รับรถ ' + billThaiDate(row._p) + (row._r ? ' ถึง ' + billThaiDate(row._r) : '') : '';
+  var dates = row._p ? ' วันที่ส่งรถ ' + billThaiDate(row._p) + (row._r ? ' ถึง ' + billThaiDate(row._r) : '') : '';
   return 'ค่าเช่ารถ ' + (row.car || '') + dates;
 }
 function openBilling(id) {
@@ -2865,7 +2865,7 @@ load();
 <script src="/assets/dispatch.js?v=3"></script>
 <link rel="stylesheet" href="/assets/fleet.css?v=3">
 <script src="/assets/availability.js?v=6" defer></script>
-<script src="/booking-workspace.js?v=20261220-compact" defer></script>
+<script src="/booking-workspace.js?v=20270101-dispatch" defer></script>
 <script src="/assets/bill-ocr.js?v=20261118-1" defer></script>
 </body>
 </html>
