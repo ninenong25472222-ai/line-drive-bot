@@ -51,6 +51,8 @@
     item.setAttribute('aria-label',label);
   }
   $('menuActions').append($('settingsBtn'),$('syncQueueBtn'),$('lockDataBtn'));
+  const uploadHistory=document.querySelector('a[href="/upload-history.html"]');
+  if(uploadHistory) $('menuActions').prepend(uploadHistory);
   $('dataChecks').append(stats);
   $('deskMore').append($('driveStorage'));
   stats.querySelector('#sOther + span').textContent='ไฟล์อื่น ๆ';
